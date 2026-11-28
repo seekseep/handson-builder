@@ -13,6 +13,7 @@ import remarkCode from './src/plugins/remark-code.mjs';
 import remarkFaq from './src/plugins/remark-faq.mjs';
 import remarkPlatform from './src/plugins/remark-platform.mjs';
 import remarkSheetcode from './src/plugins/remark-sheetcode.mjs';
+import remarkCards from './src/plugins/remark-cards.mjs';
 import ecLineNumbers from './src/plugins/ec-line-numbers.mjs';
 import lectureSync from './src/integrations/lecture-sync.mjs';
 
@@ -89,6 +90,8 @@ function calloutIntegration() {
         config.markdown.processor?.options.remarkPlugins.push(remarkPlatform);
         // `::::sheetcode`（sync 時に `::sheetcode` から生成）をコードとシートの横並びに変換。
         config.markdown.processor?.options.remarkPlugins.push(remarkSheetcode);
+        // `::::cards` / `:::card` を、カード全体が 1 つのリンクのカード一覧に変換（コラムの一覧など）。名前衝突なし。
+        config.markdown.processor?.options.remarkPlugins.push(remarkCards);
       },
     },
   };
@@ -130,6 +133,7 @@ export default defineConfig({
         './src/styles/faq.css',
         './src/styles/platform.css',
         './src/styles/sheet.css',
+        './src/styles/cards.css',
       ],
       // テーマ切り替えの左に Excel ／ スプレッドシートの切り替えを置く（Office マクロ系）。
       // 使わないスタックでは、この components ごと消してよい。

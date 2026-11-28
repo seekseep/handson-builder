@@ -1,6 +1,6 @@
 ---
 name: handson-builder
-description: 勉強会・ハンズオン教材リポジトリをゼロから組み立てるスキル。sections/ に「動かせるサンプルアプリ + 説明マークダウン」を、site/ にそれらを取り込んだ @astrojs/starlight サイトを作り、GitHub Actions で GitHub Pages にデプロイするところまでを一気通貫で用意する。サンプルアプリのスタックは4択（Cloudflare 系: Pages/Workers/D1/R2 + wrangler、Docker なし ／ Docker + Hono + PostgreSQL 生SQL ／ 静的ブラウザアプリ: CDN 読み込みでビルドなし ／ Office マクロ系: Excel VBA を主に Google スプレッドシートの Apps Script を併記、練習用 .xlsx を配布）から選べる。各レクチャーは ZIP で配布でき、素材だけの ZIP も出せる。本文には完成コードの簡易エディタ（::codeview）と、その場で遊べるライブプレビュー（::preview）を埋め込める。Office マクロ系では、ナビゲーションバーで Excel ／ スプレッドシートを切り替えて手順とコードを出し分ける仕組み（:::::platform）と、練習用ブックを描いた表計算のデモ（::sheetcode / ::::sheetdemo）も使える。図は genfig で作る。「○○の勉強会教材を作って」「ハンズオンリポジトリを作りたい」「セクション＋レクチャー形式の教材を scaffold して」「VBA（Excel マクロ）のハンズオンを作って」のような依頼で発火。seekseep/cloudflare-introduction-handson と seekseep/slingshot-game-handson の構成を雛形にしている。
+description: 勉強会・ハンズオン教材リポジトリをゼロから組み立てるスキル。sections/ に「動かせるサンプルアプリ + 説明マークダウン」を、site/ にそれらを取り込んだ @astrojs/starlight サイトを作り、GitHub Actions で GitHub Pages にデプロイするところまでを一気通貫で用意する。サンプルアプリのスタックは4択（Cloudflare 系: Pages/Workers/D1/R2 + wrangler、Docker なし ／ Docker + Hono + PostgreSQL 生SQL ／ 静的ブラウザアプリ: CDN 読み込みでビルドなし ／ Office マクロ系: Excel VBA を主に Google スプレッドシートの Apps Script を併記、練習用 .xlsx を配布）から選べる。各レクチャーは ZIP で配布でき、素材だけの ZIP も出せる。本文には完成コードの簡易エディタ（::codeview）と、その場で遊べるライブプレビュー（::preview）を埋め込め、節を積み上げる教材では前の節との差分（::diff）とその節のプロジェクト全体のツリー（::tree）を実ファイルから生成できる。Office マクロ系では、ナビゲーションバーで Excel ／ スプレッドシートを切り替えて手順とコードを出し分ける仕組み（:::::platform）と、練習用ブックを描いた表計算のデモ（::sheetcode / ::::sheetdemo）も使える。図は genfig で作る。「○○の勉強会教材を作って」「ハンズオンリポジトリを作りたい」「セクション＋レクチャー形式の教材を scaffold して」「VBA（Excel マクロ）のハンズオンを作って」「既存のハンズオンを最新の形にそろえて」のような依頼で発火。seekseep/cloudflare-introduction-handson と seekseep/slingshot-game-handson の構成を雛形にしている。
 ---
 
 # handson-builder
@@ -20,8 +20,12 @@ Starlight 製の解説サイト、GitHub Pages への自動デプロイまでを
 ```
 <repo>/
 ├── README.md                  # リポジトリ全体の説明（frontmatter に docs: true）
+├── CLAUDE.md                  # このリポジトリで作業するときの決まり（.claude/AGENTS.md を読ませる）
 ├── .claude/AGENTS.md          # プロジェクト方針（教材を増やすときの規約）
+├── .claude/skills/genfig      # 図のスキル（サブモジュール。seekseep/genfig-skill）
+├── .gitmodules
 ├── .gitignore
+├── tools/copy-lecture.sh      # 前の節のプロジェクトをコピーして次の節を作る（project 方式）
 ├── .github/workflows/
 │   └── deploy-docs.yml        # GitHub Pages へのビルド & デプロイ
 ├── sections/                  # 教材本体
@@ -30,13 +34,14 @@ Starlight 製の解説サイト、GitHub Pages への自動デプロイまでを
 │   ├── DOCKER.md / HOST.md    # セットアップ（Docker+Postgres 系のときだけ残す）
 │   └── <NN-section>/          # セクション（例: 01-basics/）。README は置かない（レクチャーだけを並べる）
 │       └── <NN-lecture>/      # レクチャー = 1 つの動くサンプル
-│           ├── package.json   # project 方式（Cloudflare 系 / Docker+Postgres 系）のとき
+│           ├── package.json   # project 方式（Cloudflare 系 / Docker+Postgres 系。compose.yaml・apps/ でもよい）のとき
 │           ├── README.md      # プロジェクト説明（起動方法・構成）
 │           ├── LECTURE.md     # 教材本文（docs: true → サイトに載る）
 │           ├── images/        # 説明図の SVG（00-thumbnail.svg を先頭サムネに / genfig で作る）
 │           ├── example/       # example 方式（静的ブラウザアプリ）のときの動くコード
 │           │   └── assets/    # この節で配る素材（あれば素材だけの ZIP も出る）
 │           ├── demos/         # 解説用の小さなデモ（任意・複数可。ZIP には入らない）
+│           ├── generated/     # ::diff{base="generated"} の比べる相手（任意。ZIP・::tree に入らない）
 │           └── ...            # アプリ本体（project 方式のとき）
 └── site/                      # @astrojs/starlight の解説サイト（pnpm）
     ├── package.json
@@ -48,18 +53,20 @@ Starlight 製の解説サイト、GitHub Pages への自動デプロイまでを
     ├── public/preview/             # 生成物: ライブプレビューの実体（gitignore）
     ├── src/content.config.ts
     ├── src/integrations/lecture-sync.mjs  # dev 中に sections を監視して再生成（HMR）
-    ├── src/plugins/                # remark: callout / download / questions / editor / script / code
+    ├── src/plugins/                # remark: callout / download / questions / editor / script / code /
+    │                               #   faq / platform / sheetcode / cards
     │                               #   ＋ ec-line-numbers（Expressive Code に行番号を足す）
     ├── src/styles/                 # customCss 7枚（可読性 / 外部リンク / callout / quiz / download /
     │                               #   editor / code）
     ├── src/scripts/                # client: quiz / editor / preview / run-scripts（全ページに inline 注入）
     └── scripts/
         ├── sync-lectures.mjs       # sections の docs:true マークダウンを取り込む
-        │                           #   併せて ::codeview / ::preview / ::assets を実ファイルから展開
+        │                           #   併せて ::codeview / ::preview / ::assets / ::diff / ::tree を実ファイルから展開
         ├── build-downloads.mjs     # ZIP 化 → public/downloads/（example 方式・project 方式の両対応）
         ├── build-previews.mjs      # example/ と demos/ を public/preview/ にコピー
         └── libs/                   # paths / astro-config / frontmatter / markdown / links / naming /
-                                    #   git / fs-walk / sentinels
+                                    #   git / fs-walk / sentinels / sheets /
+                                    #   lectures（節の並びと「前の節」）/ project-diff（::diff / ::tree）
 ```
 
 ## 中心となる考え方
@@ -72,11 +79,14 @@ Starlight 製の解説サイト、GitHub Pages への自動デプロイまでを
    Docker+Postgres 系は `docker compose watch`、静的ブラウザアプリは `example/index.html` を開くだけ）。
    動かす → コードを読む、という流れを各レクチャーで回す。
 4. **サンプルは ZIP で配布する**。`build-downloads.mjs` が `<sec>-<lec>.zip` を作る。
-   `package.json` 方式は git 管理ファイルだけを、`example/` 方式は `example/` 配下すべてを ZIP 化する。
-   本文に `[...](./project.zip)` と書くと sync が実 URL に差し替える。
+   project 方式は git の追跡ファイル（と、未追跡だが .gitignore されていないファイル）だけを、
+   `example/` 方式は `example/` 配下すべてを ZIP 化する。
+   本文に `[...](./project.zip)` と書くと sync が実 URL に差し替える（`./start.zip` は前の節の ZIP）。
 5. **本文からは実ファイルを参照する。コードを本文に二重に書かない**。`::codeview` は
    `example/` の実ファイルから完成例パネルを、`::preview` は同じ実ファイルから動くプレビューを
-   組み立てる。教材本文とサンプルコードがズレない仕掛け。
+   組み立てる。節を積み上げる教材では、`::diff{file="..."}` が前の節の同じファイルとの差分を、
+   `::tree` がその節を終えたときのプロジェクト全体（追加・変更の印付き）を組み立てる。
+   教材本文とサンプルコードがズレない仕掛け。
 6. **図は genfig で作る**。各レクチャーの `images/` に SVG で置き、`00-thumbnail.svg` を先頭サムネにする。
 7. **作成時に最新のライブラリを採用する**。バージョンはテンプレに固定値を書かず、scaffold 時に
    `npm view <pkg> version` で最新を確認して入れる（後述）。
@@ -380,12 +390,37 @@ pnpm run build   # 本番ビルドが通るか確認
    （既存セクション内のレクチャー追加なら `autogenerate` が自動で拾うので不要）
 6. `cd site && pnpm run build` で確認
 
+## 既存の教材リポジトリを最新の形に上げるとき
+
+前に作ったリポジトリを、今のテンプレ（`templates/repo/`）にそろえる手順。`site/` はテンプレと題材固有の
+差分が混ざっているので、丸ごと上書きせず、ファイルごとに見比べて取り込む。
+
+1. ブランチを切る（例: `chore/update-handson-builder`）
+2. 構成をそろえる。古い構成（`apps/site/` のモノレポ、`docs-site/`、`docs/` に Markdown だけ）は、
+   `sections/<NN-section>/<NN-lecture>/` ＋ `site/` の形に移す（`git mv` で履歴を残す）
+3. `site/` をテンプレと比べる: `diff -rq templates/repo/site <repo>/site`（`node_modules`・`pnpm-lock.yaml`・
+   `src/content/docs`・`public/downloads`・`public/preview` は除いて見る）
+   - テンプレにしかないファイル（`libs/lectures.mjs`・`libs/project-diff.mjs`・`remark-cards.mjs` など）はコピーする
+   - 両方にあって違うファイルは `diff -u` で見て、テンプレ側の改良を取り込む。`astro.config.mjs` の
+     `site` / `base` / `title` / `sidebar` など題材固有の値は残す
+   - 使わないスタックの部品（Office マクロ系の `sheets.mjs`・`remark-sheetcode.mjs`・`sheet.css` など）は残しておいてよい
+     （使わなければ何もしない）
+4. `site/package.json` の依存を `npm view <pkg> version` で最新にし、`diff` を devDependencies に足す
+5. `CLAUDE.md`・`.claude/AGENTS.md`・`tools/copy-lecture.sh` が無ければテンプレから入れ、題材に合わせて書く
+6. genfig をサブモジュールで入れる（`git submodule add https://github.com/seekseep/genfig-skill.git .claude/skills/genfig`）。
+   図の `images/NN-xxx.py` が別の場所の genfig を読んでいたら、`.claude/skills/genfig` を読むように直す
+7. 本文を新しいセンチネルに寄せる。手で書いた差分や完成コードの貼り付けは、節のディレクトリを
+   「その節を終えた時点のプロジェクト」にしたうえで `::diff{file="..."}` と `::tree` に置き換える
+8. `cd site && pnpm install && pnpm run build` が通り、`pnpm run preview` で差分・ツリー・ZIP を確かめてから PR を作る
+
 ## 参考資料
 
 - [references/conventions.md](references/conventions.md) — レクチャーの詳細規約（必読）。文書構成 /
-  図（genfig）/ ZIP 配布 / 本文センチネル（`::codeview` `::preview` `::assets`）と `:::code` / scripts の責務分離 /
+  図（genfig）/ ZIP 配布 / 本文センチネル（`::codeview` `::preview` `::assets` `::diff` `::tree` `::::cards`）と `:::code` / scripts の責務分離 /
   コーディングルール、スタック別（Cloudflare・Postgres・静的ブラウザ）の方針。
 - 雛形リポジトリ:
   - <https://github.com/seekseep/cloudflare-introduction-handson>（Cloudflare 系・project 方式）
   - <https://github.com/seekseep/slingshot-game-handson>（静的ブラウザ系・example 方式。
     `::codeview` / `::preview` / `::assets` / `demos/` の実例はここが一番揃っている）
+  - <https://github.com/seekseep/nestjs-testing-handson>（project 方式のモノレポ。`::diff` / `::tree` / `generated/` /
+    `tools/copy-lecture.sh` / `::::cards` の実例）
