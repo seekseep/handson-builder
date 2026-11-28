@@ -345,14 +345,20 @@ frontmatter は付けても付けなくてもよい。付けて `docs: true` に
 
 `site/scripts/build-downloads.mjs` が自動で ZIP を作る。レクチャーの形によって 2 方式ある。
 
-### project 方式（`<lec>/package.json` を持つ）
+### project 方式（`<lec>/package.json`・`compose.yaml`・`apps/` のどれかを持つ）
 
-- 対象は `git ls-files` の結果（＝**git 管理下のファイルだけ**）。`node_modules/` `.wrangler/`
-  `.dev.vars` 各自コピー用の `wrangler.jsonc` などは自動で除外される
-- そのうえで教材ファイル（`LECTURE.md`・`images/`・`demos/`）は明示的に除外する
+- 判定は `site/scripts/libs/lectures.mjs` の `PROJECT_MARKERS`。題材に合わせて増やしてよい
+- 対象は `git ls-files --cached --others --exclude-standard` の結果（`libs/git.mjs` の `lsProjectFiles`）。
+  追跡済みに加えて、まだコミットしていない（でも `.gitignore` されていない）ファイルも入るので、
+  節を書いている途中でも ZIP・`::tree`・`::diff` が作業ツリーの今の中身になる。
+  `node_modules/` `.wrangler/` `.dev.vars` 各自コピー用の `wrangler.jsonc` などは自動で除外される
+- そのうえで教材ファイル（`LECTURE.md`・`images/`・`demos/`・`generated/`。`libs/naming.mjs` の `isLectureAsset`）は除外する
 - 出力は `site/public/downloads/<sec>-<lec>.zip`（生成物なので gitignore）。ZIP 内のルートフォルダは
-  `<lec>/`（展開すると名前付きフォルダができる）
-- 本文には `:::download` ＋ `[...](./project.zip)` を書く。`sync-lectures.mjs` が実 URL に差し替える
+  `<sec>-<lec>/`（どの節の ZIP を展開しても名前がぶつからない）
+- 本文には `:::download` ＋ `[...](./project.zip)` を書く。`sync-lectures.mjs` が実 URL に差し替える。
+  `[...](./start.zip)` は「その節を始める状態」＝前の節の ZIP に差し替わる（前の節が無ければそのまま残る）
+- 次の節は、前の節のディレクトリを `tools/copy-lecture.sh <前の節> <次の節>` でコピーして差分を足す
+  （git の追跡ファイルと、未追跡だが `.gitignore` されていないファイルだけをコピーし、教材ファイルはコピーしない）
 
 ### example 方式（`<lec>/example/index.html` を持つ）
 
@@ -424,6 +430,52 @@ frontmatter は付けても付けなくてもよい。付けて `docs: true` に
   `::assets` と行き先の無い `::preview` は警告を出して消える
 - プレビューには「↻ 再読み込み」と「↗ 新しいタブで開く」が付く。開発者ツールを開いて
   確かめる節では、本文から後者を使うよう促す
+
+## 前の節との差分（`::diff` / `::tree`）
+
+節を積み上げていく教材では、各レクチャーのディレクトリが「その節を終えた時点のプロジェクト」を丸ごと持つ。
+`::diff` と `::tree` は、**前の節のディレクトリと比べて**、その節で何が変わったかを実ファイルから生成する
+（`site/scripts/libs/project-diff.mjs`。前の節は `libs/lectures.mjs` の `previousProjectLecture` が、章をまたいでたどる）。
+本文にコードを手で二重に書かないための仕掛けで、サンプルを直せば本文の差分も自動で追従する。
+project 方式でも example 方式（`::diff{file="example/main.js"}` のように `example/` から書く）でも使える。
+
+| 書き方 | 展開されるもの |
+|---|---|
+| `::diff{file="src/main.ts"}` | 見出し「`src/main.ts` を変更する」（前の節に無ければ「作成する」、この節で消していれば「削除する」）＋ 前の節の同じファイルとの差分（`:::code` ＋ `diff` のコードブロック。変更箇所が離れていれば塊ごとに分ける）。見出しは直前の見出しより 1 つ深い |
+| `::diff[説明]{file="..."}` | 最初のブロックの上に「どこに書くか」の説明を出す |
+| `::diff{file="..." from="<sec>/<lec>"}` | 比べる相手の節を指定する（既定は直前の節） |
+| `::diff{file="..." fromFile="..."}` | 前の節でのファイル名が違うとき（移動・改名） |
+| `::diff{file="..." base="generated"}` | この節の `generated/<file>`（本文のコマンド（`npm install` など）が作った・書き換えた直後のファイル）と比べる。コマンドのあとに手で書く分だけが差分になる |
+| `::diff{file="..." by="command"}` | コマンドが作った・書き換えた結果を見せるだけの差分。見出しが「`...` が作られる／が変わる／が消える」になり、手で書く手順と見分けられる |
+| `::diff{file="..." context="5"}` | 変更の前後に何行出すか（既定 3） |
+| `::tree` | この節を終えたときのプロジェクト全体を、エディタ（左にツリー、右にコード。全画面ボタン付き）で見せる。前の節から追加したファイルに「作成」、変更したファイルに「変更」の印を付け、変更したファイルでは足した行に色を付ける。消したファイルは下にまとめて出す。`package-lock.json` などと画像は中身を省く |
+| `::tree{from="<sec>/<lec>"}` | 比べる相手の節を指定する |
+
+書き方のルール:
+
+- 本文に「`...` を作ります」のような、`::diff` の見出しと重なる文は書かない
+- `::diff` の下の箇条書きは、そのコードを読むのに欠かせない点だけにする
+- ページの最後は「この節を終えたときのディレクトリ」の見出し → `::tree` → `:::download` ＋ `[...](./project.zip)` → `:::faq`
+- `generated/` は ZIP・`::tree` に入らない
+- `::diff` / `::tree` は `LECTURE.md` の中でだけ使える（それ以外では警告を出して消える）
+
+## カードの一覧（`::::cards` / `:::card`）
+
+コラムの一覧のように、節をカードで並べたいときに使う（`site/src/plugins/remark-cards.mjs`・`site/src/styles/cards.css`）。
+`:::card` の中は、画像・題のリンク・説明の 3 段落をふつうの Markdown で書く。カード全体が題のリンク先への
+リンクになり、題は見出しにしない（目次に出ない）。
+
+```md
+::::cards
+:::card
+![サムネイルの説明](../01-tdd/images/00-thumbnail.svg)
+
+[テスト駆動開発と自動テスト](../01-tdd/LECTURE.md)
+
+説明の文。
+:::
+::::
+```
 
 ## よくある質問（`:::faq`）
 
