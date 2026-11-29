@@ -364,10 +364,14 @@ frontmatter は付けても付けなくてもよい。付けて `docs: true` に
 
 - 対象は `example/` 配下すべて（作業ツリー直読み。git 追跡は問わないので、コミット前でも最新が入る）。
   `node_modules/` と `.DS_Store` だけ除外する
-- ZIP 内のルートフォルダは常に **`game/`**。どの節を解凍しても `game/` になるので、前の `game/` に
-  上書き展開すればそのまま育てていける（節をまたいで同じフォルダを育てる進め方に合わせている）
+- ZIP 内のルートフォルダは常に **`site/scripts/libs/naming.mjs` の `EXAMPLE_ZIP_ROOT`**（既定 `game`）。
+  **題材に合わせて scaffold 時に変える**（URL 生成ツールなら `url-generator`、通話アプリなら `app` など）。
+  どの節を解凍しても同じ名前になるので、前の節のフォルダに上書き展開すればそのまま育てていける
+  （節をまたいで同じフォルダを育てる進め方に合わせている）
 - `example/assets/` があれば、**素材だけの `<sec>-<lec>-assets.zip`**（ルートは `assets/`）も出す。
-  画像や音を足す節で「素材だけ落として `game/assets/` に置く」ために使う
+  画像や音を足す節で「素材だけ落として `<EXAMPLE_ZIP_ROOT>/assets/` に置く」ために使う。`::assets` のボタンの下に
+  「解凍してできる `assets/` を `<EXAMPLE_ZIP_ROOT>/` の中に置いてください」の文が自動で付く
+- `index.html` の無い `example/`（Office マクロ系・OpenAPI の設計書など）も同じく ZIP にする。ルートは節ごとに `<lec>/`
 - 本文には ZIP リンクを書かない。`::codeview` のパネルにダウンロードボタンが付き、素材は `::assets`
   が専用のボタンを出す
 - 例外として、**受講者が配布物の一部を自分のフォルダに置く必要がある節**（受け取り側の HTML を
@@ -411,6 +415,9 @@ frontmatter は付けても付けなくてもよい。付けて `docs: true` に
 | `::assets[ラベル]` | ボタンの文言を上書きする（既定は「素材をダウンロード」） |
 | `::sheetcode{book="data/x.xlsx" code="Name" macro="Sub名"}` | Office マクロ系。左に VBA ／ GAS のコード（`vba/Name.bas` と `gas/Name.gs`。`macro` でその Sub と対応する function だけを切り出す）、右に練習用ブックのシート。`sheet` / `range` / `highlight` / `src` も書ける |
 | `::::sheetdemo[キャプション]{book="..." range="..."}` 〜 `::::` | Office マクロ系。実行前のシートを描き、「▶ 実行」で中に書いた値（`C2:C6 = 600, 900, …` / `J2 = 68580`）に切り替える。コードは実際には動かさない。`book` を省略すると空白のシート。中に `msgbox = 文言`（GAS 用は `msgbox.sheets = 文言`）と書くと MsgBox ／ alert 風の小窓も出す。`macro="Hello"` を付けると、Excel は画面の中のリボン（「開発」→「マクロ」）から一覧で選んで「実行」、GAS はシートの上の Apps Script エディタで関数を選んで「▶ 実行」という実際の操作をなぞってから結果を出す（一覧は `macros="A,B"`）。中には `before 範囲 = 値`（実行前の値）、`log = …` / `log.sheets = …`（イミディエイト ウィンドウ ／ 実行ログ）、`tabs = 名前, …`（実行で増えるシート。`新しいシート <- 元のシート` で元のシートをコピーした中身にする。`openTab="added"` で増えたシートを選ぶ）、`シート名!A5 = 値`（選んでいるシート以外、増えるシートを含む、の中身）も書ける。ブックの全シートを描き、見出しで切り替えられる。下端の帯で縦に広げられ、「⛶ 全画面」で画面いっぱいに出せる。範囲（`range`）は書かず、シート全体を描くのを基本にする |
+| `::::sheetdemo` の追加の書き方 | `deltabs = 名前 <- 元のシート, …`（実行前からあるシートを足しておき、実行で消す）、`style 範囲 = background #1f4e79, color #ffffff, bold, border`（実行で書式が変わる）。属性 `menu="請求書"` でスプレッドシート表示のメニューバーに独自メニュー（`onOpen` で足すもの）を出す。`stage="<name>"` で `example/` の代わりに `stages/<name>/` のコード（本文が完成の手前の状態を説明している節。配らない）を出す。`macro` を付けたスプレッドシート表示は「スプレッドシート」と「Apps Script エディタ」の 2 つのタブを持つブラウザの枠で描き、枠は見ている人の OS（Windows ／ macOS）の Chrome に寄せる。ブックは同じ章の前の節の `example/` にあれば、その節に置かなくてよい。`.xlsm`（`data/x.xlsx` なら `data/x.xlsm`）を置くと、そのフォーム コントロールのボタン（`macro` / `macros` に書いたもの）もシートに描く |
+| `::::formulademo[キャプション]{book="..." sheet="..."}` 〜 `::::` | Office マクロ系。関数を 1 つずつ入れる様子を「次へ ▶」で 1 手ずつ見せる。中の行は `F2 = =D2*E2 \| 説明`（式を入れる）と `F3:F31 <- F2 \| 説明`（コピーする）。結果はブックの値から計算する（SUM / SUMIF / SUMIFS / COUNTIFS / XLOOKUP と四則演算だけ） |
+| `::::debugdemo[キャプション]{code="Name" macro="Sub名"}` 〜 `::::` | Office マクロ系。デバッガーの操作を 1 手ずつ見せる（Excel は VBE、スプレッドシートは Apps Script エディタ）。中の行は `break:` / `run:` / `step:` / `continue:` / `stop:`（その行に含まれる文字列で行を指す。`VBA の文字列 \| GAS の文字列`）と、字下げした `vars: 名前 = 値, …` / `log: 文言` / 説明。書き方の全体は `site/scripts/libs/debugdemo.mjs` の先頭 |
 
 書き方のルール:
 
@@ -418,7 +425,8 @@ frontmatter は付けても付けなくてもよい。付けて `docs: true` に
 - `::codeview` はレクチャーの末尾に置く。その直前に `::preview` を置くと「動かして確認 → 完成例を見る」
   の流れになる。デモを解説する節では `::preview{demo="<name>"}` と
   `::codeview{path="demos/<name>"}` を対にする
-- パネルに全文表示されるのは `.html` / `.js` / `.css` / `.json` と、Office マクロ系の `.bas`（vb）/ `.gs`（js）。
+- パネルに全文表示されるのは `.html` / `.js` / `.css` / `.json` / `.ts` / `.yaml` と、Office マクロ系の `.bas`（vb）/ `.gs`（js）。
+  `package-lock.json` / `pnpm-lock.yaml` は出さない（ZIP には入る）。
   ファイル順は `index.html` → `main.js` → `vba/` → `gas/` → 残りは名前順
 - `::sheetcode` / `::::sheetdemo` は `site/scripts/libs/sheets.mjs` が ExcelJS で `.xlsx` を読んで展開する
   （書式・数式も描く。数式バーはクリックしたセルの式を出す）
@@ -435,9 +443,15 @@ frontmatter は付けても付けなくてもよい。付けて `docs: true` に
 
 節を積み上げていく教材では、各レクチャーのディレクトリが「その節を終えた時点のプロジェクト」を丸ごと持つ。
 `::diff` と `::tree` は、**前の節のディレクトリと比べて**、その節で何が変わったかを実ファイルから生成する
-（`site/scripts/libs/project-diff.mjs`。前の節は `libs/lectures.mjs` の `previousProjectLecture` が、章をまたいでたどる）。
+（`site/scripts/libs/project-diff.mjs`。前の節は `libs/lectures.mjs` の `previousProjectLecture` が、既定では章をまたいでたどる。
+章ごとに別の題材（別のブック・別のアプリ）で始め直す教材では、同じファイルの `PREVIOUS_ACROSS_CHAPTERS` を `false` にする）。
 本文にコードを手で二重に書かないための仕掛けで、サンプルを直せば本文の差分も自動で追従する。
-project 方式でも example 方式（`::diff{file="example/main.js"}` のように `example/` から書く）でも使える。
+project 方式でも example 方式でも使える。
+
+example 方式では、配るのは `example/` の中身だけなので、`::tree` も `example/` の中だけを出し、
+**パスは ZIP を展開したフォルダから数える**（エディタの題は `game` などのルートフォルダ名、ファイルは `main.js`）。
+`::diff` は `file="main.js"` とも `file="example/main.js"` とも書け、見出しとコードの題には `main.js` と出る。
+学習者が手元で開いているフォルダと、本文に出るパスが食い違わないようにするため。
 
 | 書き方 | 展開されるもの |
 |---|---|
@@ -448,8 +462,11 @@ project 方式でも example 方式（`::diff{file="example/main.js"}` のよう
 | `::diff{file="..." base="generated"}` | この節の `generated/<file>`（本文のコマンド（`npm install` など）が作った・書き換えた直後のファイル）と比べる。コマンドのあとに手で書く分だけが差分になる |
 | `::diff{file="..." by="command"}` | コマンドが作った・書き換えた結果を見せるだけの差分。見出しが「`...` が作られる／が変わる／が消える」になり、手で書く手順と見分けられる |
 | `::diff{file="..." context="5"}` | 変更の前後に何行出すか（既定 3） |
+| `::diff{file="..." from="none"}` | 比べる相手を持たない（全部の行が `+`）。章の途中で別のアプリを作り始める節など |
 | `::tree` | この節を終えたときのプロジェクト全体を、エディタ（左にツリー、右にコード。全画面ボタン付き）で見せる。前の節から追加したファイルに「作成」、変更したファイルに「変更」の印を付け、変更したファイルでは足した行に色を付ける。消したファイルは下にまとめて出す。`package-lock.json` などと画像は中身を省く |
 | `::tree{from="<sec>/<lec>"}` | 比べる相手の節を指定する |
+| `::tree{from="none"}` | 比べる相手を持たない（作成・変更の印を付けない） |
+| `::tree[見出し]` | エディタのヘッダの文言（既定は ZIP の中のルートフォルダ名）。本文から「この節の完成コード」などの名前で指すときに付ける |
 
 書き方のルール:
 
@@ -457,6 +474,7 @@ project 方式でも example 方式（`::diff{file="example/main.js"}` のよう
 - `::diff` の下の箇条書きは、そのコードを読むのに欠かせない点だけにする
 - ページの最後は「この節を終えたときのディレクトリ」の見出し → `::tree` → `:::download` ＋ `[...](./project.zip)` → `:::faq`
 - `generated/` は ZIP・`::tree` に入らない
+- Office マクロ系では、`::tree` のツリーも `::codeview` と同じく、選んでいる環境のフォルダ（`vba/` か `gas/`）だけを出す
 - `::diff` / `::tree` は `LECTURE.md` の中でだけ使える（それ以外では警告を出して消える）
 
 ## カードの一覧（`::::cards` / `:::card`）
