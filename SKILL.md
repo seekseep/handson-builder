@@ -136,7 +136,8 @@ Starlight 製の解説サイト、GitHub Pages への自動デプロイまでを
   `example/index.html` を開けば動く。素材を読む節は簡易サーバー経由（`file://` だと失敗する）
 - **前の節の `example/` をコピーして差分を足す**。フォルダをまたぐ共有ファイルは作らない
 - ES モジュールは使わず、複数の `<script defer>` を読み込み順で並べる
-- 配布 ZIP のルートは常に `game/`。前の `game/` に上書き展開すればそのまま育つ
+- 配布 ZIP のルートは常に `site/scripts/libs/naming.mjs` の `EXAMPLE_ZIP_ROOT`（既定 `game`。題材に合わせて scaffold 時に変える）。
+  前の節のフォルダに上書き展開すればそのまま育つ。`::tree` / `::diff` もこのフォルダから数えたパスで出る
 - 解説用の小さなデモは **`<lec>/demos/<name>/index.html`**（複数可・ZIP には入らない）
 - テンプレ: `templates/lecture-static-browser/`
 
