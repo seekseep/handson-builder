@@ -219,7 +219,7 @@ grep -rl '__REPO_NAME__\|__GH_USER__\|__SITE_TITLE__\|__SITE_DESC__\|__REPO_URL_
 `astro.config.mjs` から `base` と `repoUrl` 定数（テンプレで `__REPO_URL__`）を読む（libs/astro-config.mjs）
 ので、リポジトリ URL は一箇所直せばよい。
 
-「過去のハンズオン」のページ（`sections/PAST-HANDSON.md` → `/past-handson/`。サイドバーの一番下）には、
+「その他のハンズオン」のページ（`sections/PAST-HANDSON.md` → `/past-handson/`。サイドバーの一番下）には、
 同じ作者の公開中のハンズオンを新しい順に並べる。トップページには、このページへのリンクだけを書く。GitHub Pages が有効な public リポジトリだけを載せ、題名はサイトの `<title>` か
 README の見出しから取る（説明はリポジトリの description）。表示を確認できないサイトは載せない。
 

@@ -30,9 +30,9 @@ __SITE_DESC__ を **手を動かして学ぶ** ハンズオンリポジトリで
 
 各レクチャーの解説は GitHub Pages でも読めます: <https://__GH_USER__.github.io/__REPO_NAME__/>
 
-## 過去のハンズオン
+## その他のハンズオン
 
-これまでに作ったハンズオンの一覧は [過去のハンズオン](./sections/PAST-HANDSON.md) にあります。
+これまでに作ったハンズオンの一覧は [その他のハンズオン](./sections/PAST-HANDSON.md) にあります。
 
 ## ライセンス・注意事項
 
