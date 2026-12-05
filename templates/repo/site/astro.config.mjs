@@ -191,8 +191,6 @@ export default defineConfig({
         // レクチャーのセクションを追加したらここに足す。
         // Starlight v0.39+ では autogenerate を items 配列に入れる（label と autogenerate を同階層に書けない）。
         { label: '01. はじめの一歩', items: [{ autogenerate: { directory: '01-basics' } }] },
-        // その他のハンズオンの一覧（sections/PAST-HANDSON.md）。セクションを足したら、この上に足す。
-        { label: 'その他のハンズオン', link: '/past-handson/' },
       ],
       editLink: {
         baseUrl: `${repoUrl}/edit/main/`,
