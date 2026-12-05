@@ -3,6 +3,10 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
+// 共通のグローバルヘッダー（扇・ハンズオン一覧・ハンズ音頭への案内）。GitHub Pages 版とハンズ音頭版で同じものを使う。
+// GitHub Pages ではログインできないので、進み具合・メモなどは出さず「ハンズ音頭で記録する」で同じページをハンズ音頭で開く。
+// 中身は https://github.com/seekseep/handsondo/tree/main/packages/starlight
+import handsondo from '@handsondo/starlight';
 import rehypeExternalLinks from 'rehype-external-links';
 import remarkCallout from './src/plugins/remark-callout.mjs';
 import remarkQuestions from './src/plugins/remark-questions.mjs';
@@ -126,6 +130,7 @@ export default defineConfig({
     // starlight より前に登録して、callout 変換を asides より先に走らせる。
     calloutIntegration(),
     starlight({
+      plugins: [handsondo()],
       title: '__SITE_TITLE__',
       description: '__SITE_DESC__',
       customCss: [
