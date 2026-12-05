@@ -219,15 +219,8 @@ grep -rl '__REPO_NAME__\|__GH_USER__\|__SITE_TITLE__\|__SITE_DESC__\|__REPO_URL_
 `astro.config.mjs` から `base` と `repoUrl` 定数（テンプレで `__REPO_URL__`）を読む（libs/astro-config.mjs）
 ので、リポジトリ URL は一箇所直せばよい。
 
-「その他のハンズオン」のページ（`sections/PAST-HANDSON.md` → `/past-handson/`。サイドバーの一番下）には、
-同じ作者の公開中のハンズオンを新しい順に並べる。表の上の、まとめサイト「ハンズ音頭」（https://handsondo.dev/）へのリンクは消さずに残す。トップページには、このページとハンズ音頭へのリンクだけを書く。GitHub Pages が有効な public リポジトリだけを載せ、題名はサイトの `<title>` か
-README の見出しから取る（説明はリポジトリの description）。表示を確認できないサイトは載せない。
-
-```bash
-gh repo list <GH_USER> --limit 200 --visibility public --json name,description,pushedAt \
-  --jq '.[] | select(.name | test("handson")) | [.pushedAt[:10], .name, .description] | @tsv' | sort -r
-gh api repos/<GH_USER>/<name>/pages --jq .html_url   # 404 なら Pages 無し
-```
+「その他のハンズオン」のページ（`sections/PAST-HANDSON.md` → `/past-handson/`。サイドバーの一番下）と README の同じ節には、
+まとめサイト「ハンズ音頭」（https://handsondo.dev/）へのリンクだけを置く。ほかのハンズオンの一覧は書かない（一覧はハンズ音頭が持つ）。
 
 Office マクロ系のときは、さらに `templates/office/sections/*` を `sections/` に、
 `templates/office/tools/` をリポジトリ直下にコピーし、`sections/DOCKER.md` / `HOST.md` / `TOOLS.md`
