@@ -219,8 +219,8 @@ grep -rl '__REPO_NAME__\|__GH_USER__\|__SITE_TITLE__\|__SITE_DESC__\|__REPO_URL_
 `astro.config.mjs` から `base` と `repoUrl` 定数（テンプレで `__REPO_URL__`）を読む（libs/astro-config.mjs）
 ので、リポジトリ URL は一箇所直せばよい。
 
-「その他のハンズオン」のページ（`sections/PAST-HANDSON.md` → `/past-handson/`。サイドバーの一番下）と README の同じ節には、
-まとめサイト「ハンズ音頭」（https://handsondo.dev/）へのリンクだけを置く。ほかのハンズオンの一覧は書かない（一覧はハンズ音頭が持つ）。
+README の「その他のハンズオン」節には、まとめサイト「ハンズ音頭」（https://handsondo.dev/）へのリンクだけを置く。
+ほかのハンズオンの一覧も「その他のハンズオン」のページ（旧 `sections/PAST-HANDSON.md`）も作らない（一覧はハンズ音頭が持つ）。
 
 Office マクロ系のときは、さらに `templates/office/sections/*` を `sections/` に、
 `templates/office/tools/` をリポジトリ直下にコピーし、`sections/DOCKER.md` / `HOST.md` / `TOOLS.md`
