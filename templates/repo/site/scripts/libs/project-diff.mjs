@@ -16,6 +16,10 @@
  *   ::diff{file="..." by="command"}    … 本文のコマンドが作った・書き換えた結果を見せるだけの差分。
  *       見出しを「`...` が作られる／が変わる／が消える」にして、手で書く手順と見分けられるようにする。
  *   ::diff{file="..." context="5"}      … 変更の前後に何行出すか（既定 3）。
+ *   ::diff{file="stages/b/vba/X.bas" from="." fromFile="stages/a/vba/X.bas"} … 同じ節の途中の段階どうしを比べる。
+ *   ::diff{file="..." title="Module1"}  … ヘッダに出す名前（既定は file）。学習者が書く場所の名前にする。
+ *   ::diff{file="..." ignoreSpace="true"} … 字下げだけが変わった行は差分にしない（くり返しで囲んだときなど）。
+ *   ::diff{file="..." heading="none"}   … 「…を変更する」の見出しを付けない。
  *   ::diff{file="..." from="none"}     … 比べる相手を持たない（全部の行が `+`）。
  *
  *   ::tree
@@ -44,6 +48,8 @@ import { lsProjectFiles } from './git.mjs';
 import { exampleZipRootOf, isExampleLecture, previousProjectLecture } from './lectures.mjs';
 import { isTreeHidden, zipRootFor } from './naming.mjs';
 import { ROOT } from './paths.mjs';
+import { bookSheetNames, escapeHtml } from './sheets.mjs';
+import { highlightVba } from './vbedemo.mjs';
 
 const LANG_BY_EXT = new Map([
   ['.ts', 'ts'],
@@ -105,6 +111,7 @@ function normalizeLectureRef(ref) {
 
 function baseLectureOf(lectureRel, from) {
   if (from === 'none') return null;
+  if (from === '.') return lectureRel;
   return from ? normalizeLectureRef(from) : previousProjectLecture(lectureRel);
 }
 
@@ -139,11 +146,28 @@ export async function buildDiffBlock({ lectureRel, attrs, label, where, headingL
   }
 
   const context = /^\d+$/.test(String(attrs.context ?? '')) ? Number(attrs.context) : 3;
-  const patch = structuredPatch(shown, shown, previous ?? '', current ?? '', '', '', { context });
+  const patch = structuredPatch(shown, shown, previous ?? '', current ?? '', '', '', { context, ignoreWhitespace: attrs.ignoreSpace === 'true' });
+  // 書く場所の名前（filepath の代わりにヘッダへ出す。Module1・コード.gs など）。
+  const title = String(attrs.title ?? shown).replace(/"/g, '');
+  // 字下げを無視して比べたときは、diff が行の前後の空白を落とすので、元のファイルの行に戻す
+  // （残る行・足す行は新しいファイル、消す行は古いファイルから取る）。
+  const oldLines = (previous ?? '').split('\n');
+  const newLines = (current ?? '').split('\n');
+  const restore = (hunk, lines) => {
+    if (attrs.ignoreSpace !== 'true') return lines;
+    let o = hunk.oldStart - 1;
+    let n = hunk.newStart - 1;
+    return lines.map((l) => {
+      if (l[0] === '-') return '-' + oldLines[o++];
+      if (l[0] === '+') return '+' + newLines[n++];
+      o++;
+      return ' ' + newLines[n++];
+    });
+  };
   const lang = langOf(file);
   const blocks = [];
   patch.hunks.forEach((hunk, i) => {
-    const lines = hunk.lines.filter((l) => !l.startsWith('\\'));
+    const lines = restore(hunk, hunk.lines.filter((l) => !l.startsWith('\\')));
     const fence = fenceFor(lines);
     const note = i === 0 && label ? `[${label}]` : '';
     // 追加だけの塊は oldStart が 0 になる。行番号は 1 から数えるのでそろえる。
@@ -151,7 +175,7 @@ export async function buildDiffBlock({ lectureRel, attrs, label, where, headingL
     const newOffset = Math.max(1, hunk.newStart);
     blocks.push(
       [
-        `:::code${note}{filepath="${shown}" offset=${offset} newOffset=${newOffset}}`,
+        `:::code${note}{filepath="${title}" offset=${offset} newOffset=${newOffset}}`,
         fence + lang,
         ...lines,
         fence,
@@ -166,6 +190,7 @@ export async function buildDiffBlock({ lectureRel, attrs, label, where, headingL
       : current === null
         ? byCommand ? 'が消える' : 'を削除する'
         : byCommand ? 'が変わる' : 'を変更する';
+  if (attrs.heading === 'none') return blocks.join('\n\n');
   const heading = `${'#'.repeat(headingLevel)} \`${shown}\` ${action}`;
   return [heading, ...blocks].join('\n\n');
 }
@@ -255,7 +280,7 @@ function displayText(rel, buf) {
  * 左のツリーでファイルを選ぶと、右に中身が出る。前の節と比べて足したファイルには「作成」、
  * 変えたファイルには「変更」の印が付き、変えたファイルでは足した行に色が付く。
  */
-export async function buildTreeBlock({ lectureRel, sec, lec, attrs, label = '' }) {
+export async function buildTreeBlock({ lectureRel, sec, lec, attrs, label = '', book = null, bookUrl = null }) {
   const { root: curRoot, rels: files } = await projectFiles(lectureRel);
   if (files.length === 0) return null;
   const baseLecture = baseLectureOf(lectureRel, attrs.from);
@@ -270,6 +295,7 @@ export async function buildTreeBlock({ lectureRel, sec, lec, attrs, label = '' }
 
   const blocks = [];
   const status = new Map();
+  const modules = [];
   for (const rel of rels) {
     const cur = await read(curRoot, rel);
     const { text, lang } = displayText(rel, cur);
@@ -291,6 +317,12 @@ export async function buildTreeBlock({ lectureRel, sec, lec, attrs, label = '' }
         }
       }
     }
+    if (VBA_FILE_RE.test(rel)) {
+      const st = status.get(rel);
+      const marks = st === 'changed' ? addedLines((await read(baseRel, rel)).toString('utf8'), cur.toString('utf8')) : [];
+      modules.push({ rel, name: path.posix.basename(rel, '.bas'), text, status: baseRel ? st : undefined, marks: marks.length < text.split('\n').length ? marks : [] });
+      continue;
+    }
     const fence = fenceForText(text);
     blocks.push(`${fence}${lang} ${meta.join(' ')}`, text, fence);
   }
@@ -301,15 +333,35 @@ export async function buildTreeBlock({ lectureRel, sec, lec, attrs, label = '' }
     const base = path.posix.basename(rel);
     return base.startsWith('.') || PLACEHOLDER_NAMES.has(base) || rel.endsWith('.d.ts') ? 1 : 0;
   };
-  const open = baseRel ? rels.filter((rel) => order(rel) < 2).sort((a, b) => minor(a) - minor(b) || order(a) - order(b))[0] : undefined;
+  const pick = (list) => (baseRel ? list.filter((rel) => order(rel) < 2).sort((a, b) => minor(a) - minor(b) || order(a) - order(b))[0] : undefined);
+  const otherRels = rels.filter((rel) => !VBA_FILE_RE.test(rel));
+  const open = pick(otherRels);
 
   const title = label || (curRoot === lectureRel ? zipRootFor(sec, lec) : exampleZipRootOf(lectureRel));
-  const out = [`::::editor{title="${title}" tree="true"${open ? ` open="${open}"` : ''}}`, ...blocks, '::::'];
+  const editor = blocks.length ? [`::::editor{title="${title}" tree="true"${open ? ` open="${open}"` : ''}}`, ...blocks, '::::'] : [];
 
   const currentSet = new Set(files);
   const removed = [...baseFiles].filter((rel) => !currentSet.has(rel)).sort();
-  if (removed.length > 0) {
-    out.push('', 'この節で削除したファイル: ' + removed.map((rel) => `\`${rel}\``).join('、'));
+  if (modules.length === 0) {
+    if (removed.length > 0) editor.push('', 'この節で削除したファイル: ' + removed.map((rel) => `\`${rel}\``).join('、'));
+    return editor.join('\n');
+  }
+
+  // VBA のモジュールがあるとき（Office マクロ系）: Excel を選んでいれば VBE の見た目、スプレッドシートなら残りのファイルをエディタで見せる。
+  // VBE の題とシートの一覧には、book（{ src, name }）が無ければ、配るファイルの中の最初のブックを使う。
+  const bookRel = rels.find((rel) => /\.xlsm$/i.test(rel)) || rels.find((rel) => /\.xlsx$/i.test(rel));
+  const bookInfo = book || (bookRel ? { src: `${curRoot}/${bookRel}`, name: path.posix.basename(bookRel).replace(/\.xlsx$/i, '.xlsm') } : null);
+  const openModule = modules.find((m) => m.status === 'added')?.rel || modules.find((m) => m.status === 'changed')?.rel || modules[0].rel;
+  const sheetNames = bookInfo ? await bookSheetNames(path.join(ROOT, ...bookInfo.src.split('/'))) : [];
+  const vbe = vbeTreeHtml({ title, modules, open: openModule, bookName: bookInfo?.name, sheetNames, bookHref: bookUrl });
+  const out = [`<div class="platform-only--excel">${vbe}</div>`];
+  const removedVba = removed.filter((rel) => VBA_FILE_RE.test(rel)).map((rel) => `<code>${escapeHtml(path.posix.basename(rel, '.bas'))}</code>`);
+  if (removedVba.length) out.push('', `<p class="platform-only--excel">この節で削除したモジュール: ${removedVba.join('、')}</p>`);
+  if (editor.length) {
+    const removedOther = removed.filter((rel) => !VBA_FILE_RE.test(rel));
+    out.push('', '<div class="platform-only--sheets">', '', ...editor, '');
+    if (removedOther.length) out.push('この節で削除したファイル: ' + removedOther.map((rel) => `\`${rel}\``).join('、'), '');
+    out.push('</div>');
   }
   return out.join('\n');
 }

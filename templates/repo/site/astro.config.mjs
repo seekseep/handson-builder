@@ -58,6 +58,11 @@ const sheetClient = readFileSync(
   'utf8',
 );
 
+// `::::vbedemo` / `::::gasdemo` の client。全ページに inline 注入。
+const vbeClient = readFileSync(
+  fileURLToPath(new URL('./src/scripts/vbe-client.js', import.meta.url)),
+  'utf8',
+);
 // `::::debugdemo` のデバッガーの操作（1 手ずつ進める）の client。全ページに inline 注入。
 const debugClient = readFileSync(
   fileURLToPath(new URL('./src/scripts/debug-client.js', import.meta.url)),
@@ -146,6 +151,7 @@ export default defineConfig({
         './src/styles/sheet.css',
         './src/styles/gbrowser.css',
         './src/styles/debug.css',
+        './src/styles/vbe.css',
         './src/styles/cards.css',
       ],
       // テーマ切り替えの左に Excel ／ スプレッドシートの切り替えを置く（Office マクロ系）。
@@ -173,6 +179,7 @@ export default defineConfig({
         { tag: 'script', content: sheetClient },
         // `::::debugdemo` のデバッガーの操作の client。
         { tag: 'script', content: debugClient },
+        { tag: 'script', content: vbeClient },
       ],
       defaultLocale: 'root',
       locales: {

@@ -16,13 +16,18 @@
 
   // `::codeview` のパネルも、選んだ環境のファイルを開いた状態にそろえる（もう一方のファイルは platform.css で一覧から隠す）。
   // vba/SalesSummary.bas を開いていたら gas/SalesSummary.gs のように、同じ名前の相方を優先する。
+  // `::tree` のパネルはレクチャーからのパス（example/vba/SalesSummary.bas）なので、example/ の下も見る。
+  function inPlatformDir(file, platform) {
+    return file.indexOf(DIR[platform]) === 0 || file.indexOf('example/' + DIR[platform]) === 0;
+  }
+
   function syncEditors(platform) {
     document.querySelectorAll('.editor').forEach(function (editor) {
       var active = editor.querySelector('.editor__file.is-active');
-      if (active && active.dataset.file.indexOf(DIR[platform]) === 0) return;
+      if (active && inPlatformDir(active.dataset.file, platform)) return;
       var files = Array.prototype.slice.call(editor.querySelectorAll('.editor__file'));
       var inDir = files.filter(function (btn) {
-        return btn.dataset.file.indexOf(DIR[platform]) === 0;
+        return inPlatformDir(btn.dataset.file, platform);
       });
       if (inDir.length === 0) return;
       var base = active ? baseName(active.dataset.file) : '';
@@ -48,6 +53,8 @@
     }
     syncEditors(platform);
     syncControls(platform);
+    // 表計算デモなどが、環境を切り替えたときに状態を戻せるよう知らせる（sheet-client.js）。
+    document.dispatchEvent(new CustomEvent('handson:platform', { detail: platform }));
   }
 
   // ナビゲーションバーの選択欄と、進め方のページの大きなボタン（::platform-choice）の表示をそろえる。
@@ -71,7 +78,37 @@
     return /mac/i.test(name) ? 'mac' : 'windows';
   }
 
-  document.documentElement.dataset.os = detectOs();
+  // Windows ／ Mac は、選び直した値があればそれ、無ければ見ている人の OS（本文の書き分けとデモのキー表記に使う）。
+  var OS_KEY = 'handson-os';
+  function loadOs() {
+    try {
+      var saved = localStorage.getItem(OS_KEY);
+      if (saved === 'mac' || saved === 'windows') return saved;
+    } catch (e) {
+      // 読めなければ自動で判定する。
+    }
+    return detectOs();
+  }
+
+  function applyOs(os, save) {
+    document.documentElement.dataset.os = os;
+    if (save) {
+      try {
+        localStorage.setItem(OS_KEY, os);
+      } catch (e) {
+        // 保存できなくてもこのページ内の切り替えは効く。
+      }
+    }
+    document.querySelectorAll('handson-os-select select').forEach(function (select) {
+      select.value = os;
+    });
+    document.querySelectorAll('.os-choice__option').forEach(function (btn) {
+      btn.setAttribute('aria-pressed', btn.dataset.os === os ? 'true' : 'false');
+    });
+    document.dispatchEvent(new CustomEvent('handson:os', { detail: os }));
+  }
+
+  document.documentElement.dataset.os = loadOs();
 
   function setup() {
     // 切り替えはナビゲーションバーの選択欄（src/components/ThemeSelect.astro）と、
@@ -88,6 +125,17 @@
       });
     });
     apply(load(), false);
+    document.querySelectorAll('handson-os-select select').forEach(function (select) {
+      select.addEventListener('change', function () {
+        applyOs(select.value === 'mac' ? 'mac' : 'windows', true);
+      });
+    });
+    document.querySelectorAll('.os-choice__option').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        applyOs(btn.dataset.os === 'mac' ? 'mac' : 'windows', true);
+      });
+    });
+    applyOs(loadOs(), false);
   }
 
   if (document.readyState === 'loading') {
