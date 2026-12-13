@@ -28,6 +28,7 @@
  *
  *   ::::sheetdemo / ::::formulademo / ::sheetcode … スプレッドシートの表示。書き方は sheets.mjs を参照。
  *   ::::debugdemo … デバッガーの操作を 1 手ずつ見せる（Office マクロ系）。書き方は debugdemo.mjs を参照。
+ *   ::::vbedemo / ::::gasdemo … VBE ／ Apps Script エディタを開いて書いて実行するまでを 1 手ずつ見せる（Office マクロ系）。vbedemo.mjs を参照。
  *   ::diff{file="..."} / ::tree … 前の節との差分・この節のディレクトリツリー。project-diff.mjs を参照。
  *                       ::tree[見出し] でエディタのヘッダの文言を、from="none" で比べる相手なしを指定できる。
  *
@@ -44,6 +45,7 @@ import { EXAMPLE_ZIP_ROOT, assetsDownloadUrlFor, downloadUrlFor, previewUrlFor }
 import { buildDiffBlock, buildTreeBlock } from './project-diff.mjs';
 import { expandSheetSentinels } from './sheets.mjs';
 import { expandDebugSentinels } from './debugdemo.mjs';
+import { expandVbeSentinels } from './vbedemo.mjs';
 
 const CODEVIEW_RE = /^::codeview(?:\[([^\]]*)\])?(?:\{([^}]*)\})?\s*$/;
 const PREVIEW_RE = /^::preview(?:\[([^\]]*)\])?(?:\{([^}]*)\})?\s*$/;
@@ -208,6 +210,12 @@ export async function expandSentinels(body, { lectureAbsDir, sec, lec, base, whe
   // レクチャー以外（概要ページなど）では、src="<sec>/<lec>" で指したレクチャーのブックを使う。
   // lectureDirFor は「自分のレクチャー/../../<src>」で探すので、sections/ 直下の仮の位置を渡す。
   body = await expandSheetSentinels(body, {
+    lectureAbsDir: inLecture ? lectureAbsDir : path.join(ROOT, 'sections', '_', '_'),
+    where,
+    parseAttrs,
+  });
+  // `::::vbedemo`（VBE）と `::::gasdemo`（Apps Script エディタ）の画面の動きは vbedemo.mjs で展開する。
+  body = await expandVbeSentinels(body, {
     lectureAbsDir: inLecture ? lectureAbsDir : path.join(ROOT, 'sections', '_', '_'),
     where,
     parseAttrs,

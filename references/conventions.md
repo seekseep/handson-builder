@@ -418,6 +418,8 @@ frontmatter は付けても付けなくてもよい。付けて `docs: true` に
 | `::::sheetdemo` の追加の書き方 | `deltabs = 名前 <- 元のシート, …`（実行前からあるシートを足しておき、実行で消す）、`style 範囲 = background #1f4e79, color #ffffff, bold, border`（実行で書式が変わる）。属性 `menu="請求書"` でスプレッドシート表示のメニューバーに独自メニュー（`onOpen` で足すもの）を出す。`stage="<name>"` で `example/` の代わりに `stages/<name>/` のコード（本文が完成の手前の状態を説明している節。配らない）を出す。`macro` を付けたスプレッドシート表示は「スプレッドシート」と「Apps Script エディタ」の 2 つのタブを持つブラウザの枠で描き、枠は見ている人の OS（Windows ／ macOS）の Chrome に寄せる。ブックは同じ章の前の節の `example/` にあれば、その節に置かなくてよい。`.xlsm`（`data/x.xlsx` なら `data/x.xlsm`）を置くと、そのフォーム コントロールのボタン（`macro` / `macros` に書いたもの）もシートに描く |
 | `::::formulademo[キャプション]{book="..." sheet="..."}` 〜 `::::` | Office マクロ系。関数を 1 つずつ入れる様子を「次へ ▶」で 1 手ずつ見せる。中の行は `F2 = =D2*E2 \| 説明`（式を入れる）と `F3:F31 <- F2 \| 説明`（コピーする）。結果はブックの値から計算する（SUM / SUMIF / SUMIFS / COUNTIFS / XLOOKUP と四則演算だけ） |
 | `::::debugdemo[キャプション]{code="Name" macro="Sub名"}` 〜 `::::` | Office マクロ系。デバッガーの操作を 1 手ずつ見せる（Excel は VBE、スプレッドシートは Apps Script エディタ）。中の行は `break:` / `run:` / `step:` / `continue:` / `stop:`（その行に含まれる文字列で行を指す。`VBA の文字列 \| GAS の文字列`）と、字下げした `vars: 名前 = 値, …` / `log: 文言` / 説明。書き方の全体は `site/scripts/libs/debugdemo.mjs` の先頭 |
+| `::::vbedemo[キャプション]{code="Name" macro="Sub名"}` 〜 `::::` | Office マクロ系（Excel）。VBE を開いて書いて実行するまでを 1 手ずつ見せる。中の行は `new:`（ファイル→新規→空白のブック）/ `dev:`（「開発」タブ）/ `open:`（Visual Basic）/ `insert:`（標準モジュール）/ `type:`（コードを書く）/ `run: 小窓の文言`。字下げした行は説明。Excel の画面は `::::sheetdemo` と同じ部品（`excelRibbonHtml`・`sheetHtml`）。書き方は `site/scripts/libs/vbedemo.mjs` の先頭 |
+| `::::gasdemo[キャプション]{code="Name" macro="Sub名"}` 〜 `::::` | Office マクロ系（スプレッドシート）。「拡張機能」→「Apps Script」でエディタを開き、書いて実行するまで。中の行は `open:` / `type:` / `run: 小窓の文言`。画面は `::::sheetdemo` と同じ部品（メニューバー・ブラウザの 2 タブ・Apps Script エディタ） |
 
 書き方のルール:
 
