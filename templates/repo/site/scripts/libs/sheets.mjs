@@ -109,6 +109,8 @@ function loadButtons(lectureDir, rel) {
  * （本文のその時点で書き終えて、ボタンを置いたもの）のボタンだけを残す。どちらも無いデモには描かない。
  */
 function pickButtons(all, attrs) {
+  // buttons="none" … ブックにボタンがあっても出さない（ボタンを置く前の章で、完成形を先に見せるとき）。
+  if (attrs.buttons === 'none') return new Map();
   const names = [attrs.macro, ...String(attrs.macros || '').split(',')].map((n) => (n || '').trim()).filter(Boolean);
   const result = new Map();
   for (const [sheet, list] of all) {
