@@ -339,23 +339,23 @@ frontmatter は付けても付けなくてもよい。付けて `docs: true` に
 - SVG は `xmllint --noout` を通し、描き出して目で確かめる（属性が重なった SVG はブラウザで表示されない）
 - 埋め込みは `![説明（何を表す図か）](./images/NN-xxx.svg)`。alt には図の意味を書く
 - 画像は Astro の Sharp を通さず、サイトでは GitHub raw URL、GitHub では相対で解決される
-  （Sharp で落ちる形式が要るときだけ `libs/links.mjs` の `PUBLIC_ASSETS` 経由で `site/public/` に逃がす）
+  （Sharp で落ちる形式が要るときだけ、`handsonKit({ publicAssets: ['demo.gif'] })` に足して `site/public/` に逃がす）
 
 ## サンプルコードの ZIP 配布
 
-`site/scripts/build-downloads.mjs` が自動で ZIP を作る。レクチャーの形によって 2 方式ある。
+handson-kit が、サイトを組み立てるときに自動で ZIP を作る。レクチャーの形によって 2 方式ある。
 
 ### project 方式（`<lec>/package.json`・`compose.yaml`・`apps/` のどれかを持つ）
 
-- 判定は `site/scripts/libs/lectures.mjs` の `PROJECT_MARKERS`。題材に合わせて増やしてよい
-- 対象は `git ls-files --cached --others --exclude-standard` の結果（`libs/git.mjs` の `lsProjectFiles`）。
+- 目印を増やすときは `handsonKit({ projectMarkers: ['api', 'ui'] })`
+- 対象は `git ls-files --cached --others --exclude-standard` の結果。
   追跡済みに加えて、まだコミットしていない（でも `.gitignore` されていない）ファイルも入るので、
   節を書いている途中でも ZIP・`::tree`・`::diff` が作業ツリーの今の中身になる。
   `node_modules/` `.wrangler/` `.dev.vars` 各自コピー用の `wrangler.jsonc` などは自動で除外される
-- そのうえで教材ファイル（`LECTURE.md`・`images/`・`demos/`・`generated/`。`libs/naming.mjs` の `isLectureAsset`）は除外する
+- そのうえで教材ファイル（`LECTURE.md`・`images/`・`demos/`・`generated/`）は除外する
 - 出力は `site/public/downloads/<sec>-<lec>.zip`（生成物なので gitignore）。ZIP 内のルートフォルダは
   `<sec>-<lec>/`（どの節の ZIP を展開しても名前がぶつからない）
-- 本文には `:::download` ＋ `[...](./project.zip)` を書く。`sync-lectures.mjs` が実 URL に差し替える。
+- 本文には `:::download` ＋ `[...](./project.zip)` を書く。サイトを組み立てるときに実 URL に差し替わる。
   `[...](./start.zip)` は「その節を始める状態」＝前の節の ZIP に差し替わる（前の節が無ければそのまま残る）
 - 次の節は、前の節のディレクトリを `tools/copy-lecture.sh <前の節> <次の節>` でコピーして差分を足す
   （git の追跡ファイルと、未追跡だが `.gitignore` されていないファイルだけをコピーし、教材ファイルはコピーしない）
@@ -364,13 +364,14 @@ frontmatter は付けても付けなくてもよい。付けて `docs: true` に
 
 - 対象は `example/` 配下すべて（作業ツリー直読み。git 追跡は問わないので、コミット前でも最新が入る）。
   `node_modules/` と `.DS_Store` だけ除外する
-- ZIP 内のルートフォルダは常に **`site/scripts/libs/naming.mjs` の `EXAMPLE_ZIP_ROOT`**（既定 `game`）。
+- ZIP 内のルートフォルダは常に **`handsonKit({ zipRoot })`** の名前（ひな形は `game`）。
+  章ごとに変えるときは `{ '02-seating-chart': 'seating-chart' }` の形で渡す。
   **題材に合わせて scaffold 時に変える**（URL 生成ツールなら `url-generator`、通話アプリなら `app` など）。
   どの節を解凍しても同じ名前になるので、前の節のフォルダに上書き展開すればそのまま育てていける
   （節をまたいで同じフォルダを育てる進め方に合わせている）
 - `example/assets/` があれば、**素材だけの `<sec>-<lec>-assets.zip`**（ルートは `assets/`）も出す。
-  画像や音を足す節で「素材だけ落として `<EXAMPLE_ZIP_ROOT>/assets/` に置く」ために使う。`::assets` のボタンの下に
-  「解凍してできる `assets/` を `<EXAMPLE_ZIP_ROOT>/` の中に置いてください」の文が自動で付く
+  画像や音を足す節で「素材だけ落として `<zipRoot>/assets/` に置く」ために使う。`::assets` のボタンの下に
+  「解凍してできる `assets/` を `<zipRoot>/` の中に置いてください」の文が自動で付く
 - `index.html` の無い `example/`（Office マクロ系・OpenAPI の設計書など）も同じく ZIP にする。ルートは節ごとに `<lec>/`
 - 本文には ZIP リンクを書かない。`::codeview` のパネルにダウンロードボタンが付き、素材は `::assets`
   が専用のボタンを出す
@@ -379,25 +380,21 @@ frontmatter は付けても付けなくてもよい。付けて `docs: true` に
   example 方式でも実 URL に差し替わる。そのとき「解凍してできる `<root>/` のどのファイルを
   どこへ置くか」を本文に明示し、`index.html` を上書きしないよう `:::warning` で注意する
 
-命名規約（`<sec>-<lec>.zip` / `<sec>-<lec>-assets.zip` / `preview/<sec>-<lec>`）は `libs/naming.mjs` に
-一元化され、`build-downloads.mjs`（出力名）・`build-previews.mjs`（配置名）・`libs/sentinels.mjs`
-（本文に埋めるリンク）が共有する。
+ZIP とプレビューの名前は `<sec>-<lec>.zip` / `<sec>-<lec>-assets.zip` / `preview/<sec>-<lec>`。
 
 ### Office マクロ系（`<lec>/example/vba/` か `example/gas/` を持つ）
 
 - 対象は `example/` 配下すべて（作業ツリー直読み）。ZIP 内のルートフォルダは `<lec>/`
 - `.bas` は書き出し時に `Attribute VB_Name = "<ファイル名>"` を先頭に足し、CP932 ＋ CRLF に変換する
-  （`build-downloads.mjs` の `convertForImport`。依存は `iconv-lite`）
 - 同じ章の節が同じ練習用ブックを使っても、ZIP は節ごとに出す（途中から始める人・答え合わせ用）
 - 本文には `:::download` ＋ `[...](./project.zip)` を置く（`::codeview` のパネルにもボタンが付く）
-- ZIP は全部入りの `<sec>-<lec>.zip` のほかに、環境ごとの `<sec>-<lec>-excel.zip`（data/ と vba/）と `-sheets.zip`（data/ と gas/）も出す。ダウンロードボタンは選んでいる環境の ZIP を指す（`src/plugins/lib/platform-zip.mjs`）
+- ZIP は全部入りの `<sec>-<lec>.zip` のほかに、環境ごとの `<sec>-<lec>-excel.zip`（data/ と vba/）と `-sheets.zip`（data/ と gas/）も出す。ダウンロードボタンは選んでいる環境の ZIP を指す
 - 節の末尾（`::codeview`）でダウンロードできるのは、その節を終えた状態のコード
 - git 管理外（`git init` 前）でも出力できる。project 方式だけは git 追跡が前提なので、git が無いと警告して飛ばす
 
 ## 本文センチネル（`::codeview` / `::preview` / `::assets`）
 
-`example/` を持つレクチャーでは、本文に**行頭のセンチネル**を書くと、`sync-lectures.mjs`
-（→ `libs/sentinels.mjs`）が **実ファイルから中身を生成**して展開する。教材本文にコードを
+`example/` を持つレクチャーでは、本文に**行頭のセンチネル**を書くと、handson-kit が **実ファイルから中身を生成**して展開する。教材本文にコードを
 二重に書かないための仕掛けで、サンプルを直せば本文の完成例も自動で追従する。
 
 | 書き方 | 展開されるもの |
@@ -417,8 +414,8 @@ frontmatter は付けても付けなくてもよい。付けて `docs: true` に
 | `::::sheetdemo[キャプション]{book="..." range="..."}` 〜 `::::` | Office マクロ系。実行前のシートを描き、「▶ 実行」で中に書いた値（`C2:C6 = 600, 900, …` / `J2 = 68580`）に切り替える。コードは実際には動かさない。`book` を省略すると空白のシート。中に `msgbox = 文言`（GAS 用は `msgbox.sheets = 文言`）と書くと MsgBox ／ alert 風の小窓も出す。`macro="Hello"` を付けると、Excel は画面の中のリボン（「開発」→「マクロ」）から一覧で選んで「実行」、GAS はシートの上の Apps Script エディタで関数を選んで「▶ 実行」という実際の操作をなぞってから結果を出す（一覧は `macros="A,B"`）。中には `before 範囲 = 値`（実行前の値）、`log = …` / `log.sheets = …`（イミディエイト ウィンドウ ／ 実行ログ）、`tabs = 名前, …`（実行で増えるシート。`新しいシート <- 元のシート` で元のシートをコピーした中身にする。`openTab="added"` で増えたシートを選ぶ）、`シート名!A5 = 値`（選んでいるシート以外、増えるシートを含む、の中身）も書ける。ブックの全シートを描き、見出しで切り替えられる。下端の帯で縦に広げられ、「⛶ 全画面」で画面いっぱいに出せる。範囲（`range`）は書かず、シート全体を描くのを基本にする |
 | `::::sheetdemo` の追加の書き方 | `deltabs = 名前 <- 元のシート, …`（実行前からあるシートを足しておき、実行で消す）、`style 範囲 = background #1f4e79, color #ffffff, bold, border`（実行で書式が変わる）。属性 `menu="請求書"` でスプレッドシート表示のメニューバーに独自メニュー（`onOpen` で足すもの）を出す。`stage="<name>"` で `example/` の代わりに `stages/<name>/` のコード（本文が完成の手前の状態を説明している節。配らない）を出す。`macro` を付けたスプレッドシート表示は「スプレッドシート」と「Apps Script エディタ」の 2 つのタブを持つブラウザの枠で描き、枠は見ている人の OS（Windows ／ macOS）の Chrome に寄せる。ブックは同じ章の前の節の `example/` にあれば、その節に置かなくてよい。`.xlsm`（`data/x.xlsx` なら `data/x.xlsm`）を置くと、そのフォーム コントロールのボタン（`macro` / `macros` に書いたもの）もシートに描く |
 | `::::formulademo[キャプション]{book="..." sheet="..."}` 〜 `::::` | Office マクロ系。関数を 1 つずつ入れる様子を「次へ ▶」で 1 手ずつ見せる。中の行は `F2 = =D2*E2 \| 説明`（式を入れる）と `F3:F31 <- F2 \| 説明`（コピーする）。結果はブックの値から計算する（SUM / SUMIF / SUMIFS / COUNTIFS / XLOOKUP と四則演算だけ） |
-| `::::debugdemo[キャプション]{code="Name" macro="Sub名"}` 〜 `::::` | Office マクロ系。デバッガーの操作を 1 手ずつ見せる（Excel は VBE、スプレッドシートは Apps Script エディタ）。中の行は `break:` / `run:` / `step:` / `continue:` / `stop:`（その行に含まれる文字列で行を指す。`VBA の文字列 \| GAS の文字列`）と、字下げした `vars: 名前 = 値, …` / `log: 文言` / 説明。書き方の全体は `site/scripts/libs/debugdemo.mjs` の先頭 |
-| `::::vbedemo[キャプション]{code="Name" macro="Sub名"}` 〜 `::::` | Office マクロ系（Excel）。VBE を開いて書いて実行するまでを 1 手ずつ見せる。中の行は `new:`（ファイル→新規→空白のブック）/ `dev:`（「開発」タブ）/ `open:`（Visual Basic）/ `insert:`（標準モジュール）/ `type:`（コードを書く）/ `run: 小窓の文言`。字下げした行は説明。Excel の画面は `::::sheetdemo` と同じ部品（`excelRibbonHtml`・`sheetHtml`）。書き方は `site/scripts/libs/vbedemo.mjs` の先頭 |
+| `::::debugdemo[キャプション]{code="Name" macro="Sub名"}` 〜 `::::` | Office マクロ系。デバッガーの操作を 1 手ずつ見せる（Excel は VBE、スプレッドシートは Apps Script エディタ）。中の行は `break:` / `run:` / `step:` / `continue:` / `stop:`（その行に含まれる文字列で行を指す。`VBA の文字列 \| GAS の文字列`）と、字下げした `vars: 名前 = 値, …` / `log: 文言` / 説明。書き方の全体は `site/node_modules/handson-kit/build/libs/debugdemo.mjs` の先頭 |
+| `::::vbedemo[キャプション]{code="Name" macro="Sub名"}` 〜 `::::` | Office マクロ系（Excel）。VBE を開いて書いて実行するまでを 1 手ずつ見せる。中の行は `new:`（ファイル→新規→空白のブック）/ `dev:`（「開発」タブ）/ `open:`（Visual Basic）/ `insert:`（標準モジュール）/ `type:`（コードを書く）/ `run: 小窓の文言`。字下げした行は説明。Excel の画面は `::::sheetdemo` と同じ部品（`excelRibbonHtml`・`sheetHtml`）。書き方は `site/node_modules/handson-kit/build/libs/vbedemo.mjs` の先頭 |
 | `::::gasdemo[キャプション]{code="Name" macro="Sub名"}` 〜 `::::` | Office マクロ系（スプレッドシート）。「拡張機能」→「Apps Script」でエディタを開き、書いて実行するまで。中の行は `open:` / `type:` / `run: 小窓の文言`。画面は `::::sheetdemo` と同じ部品（メニューバー・ブラウザの 2 タブ・Apps Script エディタ） |
 
 書き方のルール:
@@ -430,9 +427,9 @@ frontmatter は付けても付けなくてもよい。付けて `docs: true` に
 - パネルに全文表示されるのは `.html` / `.js` / `.css` / `.json` / `.ts` / `.yaml` と、Office マクロ系の `.bas`（vb）/ `.gs`（js）。
   `package-lock.json` / `pnpm-lock.yaml` は出さない（ZIP には入る）。
   ファイル順は `index.html` → `main.js` → `vba/` → `gas/` → 残りは名前順
-- `::sheetcode` / `::::sheetdemo` は `site/scripts/libs/sheets.mjs` が ExcelJS で `.xlsx` を読んで展開する
+- `::sheetcode` / `::::sheetdemo` は handson-kit が ExcelJS で `.xlsx` を読んで展開する
   （書式・数式も描く。数式バーはクリックしたセルの式を出す）
-- シート表示の中で環境ごとに出し分ける部品（アプリ名、空白のブックの名前、小窓、リボン ／ Apps Script エディタ）は
+- （handson-kit を直すとき）シート表示の中で環境ごとに出し分ける部品（アプリ名、空白のブックの名前、小窓、リボン ／ Apps Script エディタ）は
   `sheet__only--excel` / `sheet__only--sheets` のクラスを付けるだけにし、表示の切り替えは `sheet.css` の 1 ルールに任せる
 - `::assets` は `example/assets/` が無いと警告を出して行ごと消える（ビルドは落ちない）
 - `LECTURE.md` 以外（ルートの `README.md`、`sections/README.md` など）で使えるのは
@@ -445,8 +442,8 @@ frontmatter は付けても付けなくてもよい。付けて `docs: true` に
 
 節を積み上げていく教材では、各レクチャーのディレクトリが「その節を終えた時点のプロジェクト」を丸ごと持つ。
 `::diff` と `::tree` は、**前の節のディレクトリと比べて**、その節で何が変わったかを実ファイルから生成する
-（`site/scripts/libs/project-diff.mjs`。前の節は `libs/lectures.mjs` の `previousProjectLecture` が、既定では章をまたいでたどる。
-章ごとに別の題材（別のブック・別のアプリ）で始め直す教材では、同じファイルの `PREVIOUS_ACROSS_CHAPTERS` を `false` にする）。
+（前の節は、既定では章をまたいでたどる。章ごとに別の題材（別のブック・別のアプリ）で始め直す教材では
+`handsonKit({ previousAcrossChapters: false })` にする）。
 本文にコードを手で二重に書かないための仕掛けで、サンプルを直せば本文の差分も自動で追従する。
 project 方式でも example 方式でも使える。
 
@@ -485,7 +482,7 @@ example 方式では、配るのは `example/` の中身だけなので、`::tre
 
 ## カードの一覧（`::::cards` / `:::card`）
 
-コラムの一覧のように、節をカードで並べたいときに使う（`site/src/plugins/remark-cards.mjs`・`site/src/styles/cards.css`）。
+コラムの一覧のように、節をカードで並べたいときに使う。
 `:::card` の中は、画像・題のリンク・説明の 3 段落をふつうの Markdown で書く。カード全体が題のリンク先への
 リンクになり、題は見出しにしない（目次に出ない）。
 
@@ -503,8 +500,7 @@ example 方式では、配るのは `example/` の中身だけなので、`::tre
 
 ## よくある質問（`:::faq`）
 
-節の末尾に、受講者がつまずきやすいところを「よくある質問」として置く（`src/plugins/remark-faq.mjs` /
-`src/styles/faq.css`。雛形は seekseep/web-rtc-handson）。開閉はブラウザの `<details>` なのでスクリプトは要らない。
+節の末尾に、受講者がつまずきやすいところを「よくある質問」として置く（雛形は seekseep/web-rtc-handson）。開閉はブラウザの `<details>` なのでスクリプトは要らない。
 
 ```markdown
 :::faq
@@ -529,7 +525,7 @@ example 方式では、配るのは `example/` の中身だけなので、`::tre
 
 ## 本文に「どこに書くか」を示す（`:::code`）
 
-差分コードを載せるときは `:::code` コンテナを使う（`src/plugins/remark-code.mjs`）。
+差分コードを載せるときは `:::code` コンテナを使う。
 ファイル名タブと行番号が付き、差分表示にもできる。
 
 ````markdown
@@ -542,12 +538,12 @@ const bird = this.add.circle(140, 340, 18, 0xffffff);
 
 - `filepath` … ファイル名タブに出す文字列。`offset` … 先頭行の行番号
 - `newOffset` を足すと差分モードになる。`+` / `-` 付きのコードを書くと旧・新 2 列の行番号が出る
-- 描画は Expressive Code に任せ、行番号だけ自作プラグイン `src/plugins/ec-line-numbers.mjs` が足す
+- 描画は Expressive Code に任せ、行番号だけ handson-kit が足す
   （`astro.config.mjs` の `expressiveCode.plugins` に登録済み）。他のコードブロックには影響しない
 
 ## Excel ／ スプレッドシートの切り替え（`:::::platform`）
 
-Office マクロ系で、環境によって手順やコードが分かれる箇所だけを囲む（`src/plugins/remark-platform.mjs`）。
+Office マクロ系で、環境によって手順やコードが分かれる箇所だけを囲む。
 
 ````markdown
 :::::platform
@@ -578,9 +574,8 @@ End Sub
 - 図も同じ。Excel 用の図に GAS の書き方や注記を入れず、同じ `.py` から `<名前>.svg` と `<名前>-gas.svg` を出して `::::excel` / `::::sheets` に分けて置く
   ページ全体が片方の環境だけの話（準備の章の 01-excel / 02-sheets など）なら、`:::::platform` で囲まない
 - Office マクロ系では `sections/README.md`（`/getting-started/`）を「Excel と Google スプレッドシート」のページにし、両方に対応していることと環境の選び方だけを書く。冒頭に `::platform-choice` を置く。環境を選ぶ大きなボタン 2 つになり、ナビゲーションバーの選択欄と連動する
-- **切り替えはナビゲーションバーの選択欄（と進め方の `::platform-choice`）だけ**（`src/components/ThemeSelect.astro` で Starlight のテーマ切り替えを差し替え、その左に置く）。本文のブロックにはタブを出さず、選んでいる環境の中身だけを表示する。環境はページの途中で頻繁に変えるものではないため
-- 選んだ環境は `<html data-platform>` と localStorage に持ち、全ページがそろって切り替わる
-  （`src/scripts/platform-client.js`）。既定は Excel。`::codeview` のパネルも、開いているファイルの
+- **切り替えはナビゲーションバーの選択欄（と進め方の `::platform-choice`）だけ**（`handsonKit({ switches: ['platform', 'os'] })` で、テーマ切り替えの左に出る）。本文のブロックにはタブを出さず、選んでいる環境の中身だけを表示する。環境はページの途中で頻繁に変えるものではないため
+- 選んだ環境は `<html data-platform>` と localStorage に持ち、全ページがそろって切り替わる。既定は Excel。`::codeview` のパネルも、開いているファイルの
   相方（`vba/X.bas` ⇔ `gas/X.gs`）に切り替わる。`::sheetcode` のコードも、選んでいる環境のものだけを出す
 
 ### 解説用デモ（`demos/`）
@@ -611,13 +606,25 @@ End Sub
 
 ## サイト（site/）の開発
 
+サイトの部品と、`sections/` をページ・ZIP・プレビューにする処理は、パッケージ
+[handson-kit](https://github.com/seekseep/handson-kit) にある。教材のリポジトリに写しは置かない。
+
+- 設定は `site/astro.config.mjs` の `handsonKit({ … })` に書く。一覧は handson-kit の README。題材に合わせて決めるもの:
+  - 節ごとに別のものを作る: `zipRootPerLecture: true`。章ごとに別の題材: `previousAcrossChapters: false`、`zipRoot: { '02-chat': 'chat' }`
+  - macOS / Windows / Linux で手順が分かれる: `os: { windows: { label, desc }, … }`（Excel／スプレッドシートの `switches` とは一緒に使えない）
+  - いつもライトで見せる: `theme: 'light'`
+- 置いてあるもので変わる動き: 節の `book/` に `.xlsm`・`.xlsx` があると練習用のブックを配る。`project/lectures.json` があると
+  完成形の `project/` から節ごとの `handson/` を作る（`::changes`・`::file`・`::timeline`・`::download{dir="…"}` が使える）
+- その教材だけの部品は `remarkPlugins`、見た目は Starlight の `customCss` で足す
+- 部品そのものを直すときは、handson-kit に PR を出して新しい版の印を付け、`site/package.json` の版を上げる
+
 パッケージマネージャは **pnpm**。レクチャー側（npm）とは意図的に分けている。
 
 ```sh
 cd site
 pnpm install
-pnpm run dev      # predev で build-previews → sync-lectures → build-downloads が走る
-pnpm run build    # 本番ビルド（prebuild で同じ3つが走る）
+pnpm run dev      # プレビュー・ページ・ZIP を作ってから起動する。sections/ の変更もすぐ出る
+pnpm run build    # 本番ビルド（同じ3つを作ってから組み立てる）
 ```
 
 バージョンは `site/package.json` の `packageManager` で固定する。CI の `pnpm/action-setup` が
@@ -626,25 +633,16 @@ pnpm run build    # 本番ビルド（prebuild で同じ3つが走る）
 ワークフローでは `package_json_file: site/package.json` の指定が必要（既定はリポジトリルートを見る）。
 
 
-> remark プラグインや `site/src/scripts/*.js`（head に inline 注入するクライアント）を書き換えたら、dev サーバーを止めて
+> handson-kit の版を上げたり `site/astro.config.mjs` の設定を変えたりしたら、dev サーバーを止めて
 > `site/node_modules/.astro/`（content layer の data-store.json）と `site/.astro/` を消してから起動し直す。
-> 前者が残っていると古い変換結果のまま描画され、後者のクライアントは astro.config.mjs が起動時にしか読まない。
+> 残っていると、古い変換の結果のまま表示される。
 
-### 依存更新で踏みやすい3点
+### 依存更新で踏みやすい2点
 
 テンプレでは対応済みだが、依存を上げ直すたびに再発しうる。
 
-- **`archiver` 8 で default export が無くなった** — `build-downloads.mjs` は
-  `import { ZipArchive } from 'archiver'` ＋ `new ZipArchive({ zlib: { level: 9 } })` を使う。
-  `import archiver from 'archiver'` のままだと `SyntaxError` でビルドが落ちる
-- **Astro 7 以降は remark / rehype プラグインに `@astrojs/markdown-remark` が必要** —
-  既定の Markdown プロセッサが変わったため。入れないと config 検証の段階で落ちる
-  （`astro.config.mjs` は `config.markdown.processor.options.remarkPlugins` に push している）。
-  なお Astro 7 の時点でこの経路自体が deprecated で、ビルド時に
-  「`markdown.remarkPlugins` ... are deprecated. Pass them to `unified({...})` from
-  `@astrojs/markdown-remark` directly instead.」と警告が出る。**動作はするが、次のメジャーで
-  落ちる可能性がある**。そのときは `calloutIntegration()` の push をやめ、
-  `unified({...})` に直接渡す形へ移す
+- **`@astrojs/markdown-remark` を必ず入れる** — handson-kit の部品が remark で書いてあり、Astro 7 の既定の
+  Markdown の処理（satteri）では動かないため。切り替えは handson-kit がするので、`astro.config.mjs` に書くことはない
 - **pnpm は esbuild の postinstall を既定でブロックする** — ブロックされたままだと
   `pnpm run build` が依存チェックで exit 1 になる。許可は `site/pnpm-workspace.yaml` に書く
 
@@ -659,7 +657,7 @@ pnpm run build    # 本番ビルド（prebuild で同じ3つが走る）
 
 ## サイト（site/）への載り方（規約）
 
-`site/scripts/sync-lectures.mjs` が `docs: true` のマークダウンを次の規則で取り込む:
+handson-kit が `docs: true` のマークダウンを次の規則で取り込む:
 
 | ソース | サイト URL |
 |---|---|
@@ -672,8 +670,8 @@ pnpm run build    # 本番ビルド（prebuild で同じ3つが走る）
 frontmatter で `title` / `sidebar.label` / `sidebar.order` を上書きできる。`LECTURE.md` の
 `sidebar.order` はディレクトリ名（`01-...`）から自動導出される。
 
-そのほか sync が本文に対してやること:
+そのほか handson-kit が本文に対してやること:
 
-- 相対リンク・画像・`./project.zip` センチネルの書き換え（`libs/links.mjs`）
+- 相対リンク・画像・`./project.zip` センチネルの書き換え
 - `:::download` → ダウンロードボタン、`:::danger`/`:::warning`/`:::notice` → callout、
-  `:::questions` → ◯✕クイズ（`site/src/plugins/` の remark プラグイン）
+  `:::questions` → ◯✕クイズ

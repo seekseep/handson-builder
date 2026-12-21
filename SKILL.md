@@ -51,34 +51,24 @@ Starlight 製の解説サイト、GitHub Pages への自動デプロイまでを
     ├── .gitignore
     ├── public/downloads/           # 生成物: 配布 ZIP と素材 ZIP（gitignore）
     ├── public/preview/             # 生成物: ライブプレビューの実体（gitignore）
-    ├── src/content.config.ts
-    ├── src/integrations/lecture-sync.mjs  # dev 中に sections を監視して再生成（HMR）
-    ├── src/plugins/                # remark: callout / download / questions / editor / script / code /
-    │                               #   faq / platform / sheetcode / cards
-    │                               #   ＋ ec-line-numbers（Expressive Code に行番号を足す）
-    ├── src/styles/                 # customCss 7枚（可読性 / 外部リンク / callout / quiz / download /
-    │                               #   editor / code）
-    ├── src/scripts/                # client: quiz / editor / preview / run-scripts（全ページに inline 注入）
-    └── scripts/
-        ├── sync-lectures.mjs       # sections の docs:true マークダウンを取り込む
-        │                           #   併せて ::codeview / ::preview / ::assets / ::diff / ::tree を実ファイルから展開
-        ├── build-downloads.mjs     # ZIP 化 → public/downloads/（example 方式・project 方式の両対応）
-        ├── build-previews.mjs      # example/ と demos/ を public/preview/ にコピー
-        └── libs/                   # paths / astro-config / frontmatter / markdown / links / naming /
-                                    #   git / fs-walk / sentinels / sheets /
-                                    #   lectures（節の並びと「前の節」）/ project-diff（::diff / ::tree）
+    └── src/content.config.ts
 ```
+
+サイトの部品（クイズ・エディタ・差分つきコード・表計算や VBE の画面・見た目）と、`sections/` をページ・ZIP・
+プレビューにする処理は、パッケージ [handson-kit](https://github.com/seekseep/handson-kit) にある。教材のリポジトリには
+写しを置かず、`site/package.json` に版を指定して入れる（`github:seekseep/handson-kit#v0.1.0`）。設定は
+`site/astro.config.mjs` の `handsonKit({ … })` に書く。
 
 ## 中心となる考え方
 
 1. **単一の情報源は `sections/`**。教材の文章はレクチャーの隣（`LECTURE.md`）に書く。
    サイト（`site/`）はそれを **コピーして生成** するだけで、二重管理しない。
 2. **`docs: true` フラグで公開対象を選ぶ**。frontmatter に `docs: true` を持つマークダウンだけが
-   `site/scripts/sync-lectures.mjs` に拾われ、Starlight のページになる。
+   Starlight のページになる。
 3. **レクチャー = 1 つの動くサンプル**。`cd` して起動すれば動く（Cloudflare 系は `wrangler dev`、
    Docker+Postgres 系は `docker compose watch`、静的ブラウザアプリは `example/index.html` を開くだけ）。
    動かす → コードを読む、という流れを各レクチャーで回す。
-4. **サンプルは ZIP で配布する**。`build-downloads.mjs` が `<sec>-<lec>.zip` を作る。
+4. **サンプルは ZIP で配布する**。handson-kit が `<sec>-<lec>.zip` を作る。
    project 方式は git の追跡ファイル（と、未追跡だが .gitignore されていないファイル）だけを、
    `example/` 方式は `example/` 配下すべてを ZIP 化する。
    本文に `[...](./project.zip)` と書くと sync が実 URL に差し替える（`./start.zip` は前の節の ZIP）。
@@ -136,7 +126,7 @@ Starlight 製の解説サイト、GitHub Pages への自動デプロイまでを
   `example/index.html` を開けば動く。素材を読む節は簡易サーバー経由（`file://` だと失敗する）
 - **前の節の `example/` をコピーして差分を足す**。フォルダをまたぐ共有ファイルは作らない
 - ES モジュールは使わず、複数の `<script defer>` を読み込み順で並べる
-- 配布 ZIP のルートは常に `site/scripts/libs/naming.mjs` の `EXAMPLE_ZIP_ROOT`（既定 `game`。題材に合わせて scaffold 時に変える）。
+- 配布 ZIP のルートは常に `site/astro.config.mjs` の `handsonKit({ zipRoot })`（ひな形は `game`。題材に合わせて scaffold 時に変える）。
   前の節のフォルダに上書き展開すればそのまま育つ。`::tree` / `::diff` もこのフォルダから数えたパスで出る
 - 解説用の小さなデモは **`<lec>/demos/<name>/index.html`**（複数可・ZIP には入らない）
 - テンプレ: `templates/lecture-static-browser/`
@@ -152,13 +142,13 @@ Excel のマクロ（VBA）が題材のとき。基本は Excel で書き、同�
 - 練習用ブックは **マクロを含まない `.xlsx`** を `tools/build_workbooks.py`（openpyxl）で生成する。
   出所の分からないマクロ付きブックを開かせないため。`.xlsx` はスプレッドシートにもアップロードできる
 - `.bas` は UTF-8 / LF で書き、**`Attribute VB_Name` 行を書かない**（本文からコピーして VBE に貼ると
-  構文エラーになる）。ZIP 化のときに `build-downloads.mjs` が VB_Name を足し、CP932 ＋ CRLF に変換する
+  構文エラーになる）。ZIP 化のときに handson-kit が VB_Name を足し、CP932 ＋ CRLF に変換する
   （日本語版 VBE でインポートしても文字化けしない）
 - 配布 ZIP のルートは `<lec>/`（節ごとに独立）
 - 環境で手順やコードが分かれる箇所だけを **`:::::platform`** で囲み、中に `::::excel` / `::::sheets`
   を置く。外側ほどコロンを多くする（`:::::platform` > `::::excel` > `:::code` / `:::warning`）
 - GAS は VBA と 1 対 1 で読み比べられる形にする（セルを 1 つずつ読み書きする）
-- 環境の切り替えは **ナビゲーションバーの選択欄だけ**（`src/components/ThemeSelect.astro`）。本文のブロックには
+- 環境の切り替えは **ナビゲーションバーの選択欄だけ**（`handsonKit({ switches: ['platform', 'os'] })` で出す）。本文のブロックには
   タブを出さず、選んでいる環境の中身だけを表示する。進め方のページ（`sections/README.md`）の冒頭に
   `::platform-choice` を置き、最初に環境を選んでもらう
 - シートを見せたいときは **`::sheetcode`**（コードと練習用ブックのシートを左右に並べる）と
@@ -215,16 +205,14 @@ grep -rl '__REPO_NAME__\|__GH_USER__\|__SITE_TITLE__\|__SITE_DESC__\|__REPO_URL_
 ```
 
 `astro.config.mjs` の `site` は `https://__GH_USER__.github.io`、`base` は `/__REPO_NAME__` になる。
-ユーザー独自ドメインや Org Pages の場合はここを調整する。`sync-lectures.mjs` / `build-downloads.mjs` は
-`astro.config.mjs` から `base` と `repoUrl` 定数（テンプレで `__REPO_URL__`）を読む（libs/astro-config.mjs）
-ので、リポジトリ URL は一箇所直せばよい。
+ユーザー独自ドメインや Org Pages の場合はここを調整する。リポジトリ URL は、同じファイルの `repoUrl` 定数だけを直せばよい。
 
 README の「その他のハンズオン」節には、まとめサイト「ハンズ音頭」（https://handsondo.dev/）へのリンクだけを置く。
 ほかのハンズオンの一覧も「その他のハンズオン」のページ（旧 `sections/PAST-HANDSON.md`）も作らない（一覧はハンズ音頭が持つ）。
 
 Office マクロ系のときは、さらに `templates/office/sections/*` を `sections/` に、
 `templates/office/tools/` をリポジトリ直下にコピーし、`sections/DOCKER.md` / `HOST.md` / `TOOLS.md`
-を消す。`astro.config.mjs` の「セットアップ」は、進め方（`/getting-started/`）のあとに `{ autogenerate: { directory: '00-setup' } }` を置く。
+を消す。`astro.config.mjs` では `switches: ['platform', 'os']` を有効にし、「セットアップ」は、進め方（`/getting-started/`）のあとに `{ autogenerate: { directory: '00-setup' } }` を置く。
 `.gitignore` には Excel の一時ファイル `~$*` を足す。
 
 > レクチャーのテンプレには `__LECTURE_TITLE__` `__LECTURE_SLUG__` `__LECTURE_NAME__` `__DB_NAME__`
@@ -292,21 +280,16 @@ npm install
 cd site
 # `pnpm pkg set dependencies."<name>"` は名前に `@` や `-` があると
 # ERR_PNPM_UNEXPECTED_TOKEN_IN_PROPERTY_PATH で落ちる。依存の更新は `pnpm add <name>@latest` で行う
-pnpm add astro@latest @astrojs/starlight@latest @astrojs/markdown-remark@latest sharp@latest \
-  rehype-external-links@latest remark-directive@latest
-pnpm add -D archiver@latest exceljs@latest iconv-lite@latest   # exceljs: ::sheetcode / iconv-lite: .bas の変換
+pnpm add astro@latest @astrojs/starlight@latest @astrojs/markdown-remark@latest sharp@latest
+pnpm add github:seekseep/handson-kit#v0.1.0   # 新しい版があれば、その版（https://github.com/seekseep/handson-kit/tags）
 pnpm pkg set packageManager="pnpm@$(pnpm --version)"   # CI の pnpm/action-setup がここを読む
 pnpm install
 ```
 
-サイト側で踏みやすい3点。テンプレでは対応済みだが、更新のたびに再発しうる。
+サイト側で踏みやすい2点。テンプレでは対応済みだが、更新のたびに再発しうる。
 
-- **`archiver` は 8 系で default export が無くなった**。`build-downloads.mjs` は
-  `import { ZipArchive } from 'archiver'` ＋ `new ZipArchive({ zlib: { level: 9 } })` を使う
-- **Astro 7 以降は remark / rehype プラグインに `@astrojs/markdown-remark` が必要**
-  （既定の Markdown プロセッサが変わったため）。入れないと config 検証の段階で落ちる。
-  この経路自体も Astro 7 で deprecated（警告が出るが動く）。詳細は
-  [references/conventions.md](references/conventions.md) の「サイト（site/）の開発」
+- **`@astrojs/markdown-remark` を必ず入れる**。handson-kit の部品が remark で書いてあり、Astro 7 の既定の
+  Markdown の処理では動かないため（切り替えは handson-kit がする）
 - **pnpm は esbuild の postinstall を既定でブロックする**。ブロックされたままだと
   `pnpm run build` が依存チェックで exit 1 になる。許可は `site/pnpm-workspace.yaml` の
   `allowBuilds`（pnpm 11 の書式。`onlyBuiltDependencies` は読まれず、黙って無視される）
@@ -350,11 +333,11 @@ Windows の Excel（.bas のインポート、PDF 書き出し）・Mac の Exce
 ```bash
 cd site
 pnpm install
-pnpm run dev     # predev で build-previews + sync-lectures + build-downloads が走る → http://localhost:4321
+pnpm run dev     # ページ・ZIP・プレビューも作る → http://localhost:4321
 pnpm run build   # 本番ビルドが通るか確認
 ```
 
-`pnpm run build` が通ること（`build-previews.mjs` / `sync-lectures.mjs` / `build-downloads.mjs` が落ちず、
+`pnpm run build` が通ること（途中で落ちず、
 `site/public/downloads/<sec>-<lec>.zip` が生成されること）を必ず確認してから渡す。
 `example/` を持つレクチャーがあるときは、加えて次も確認する:
 
@@ -386,26 +369,29 @@ pnpm run build   # 本番ビルドが通るか確認
 
 ## 既存の教材リポジトリを最新の形に上げるとき
 
-前に作ったリポジトリを、今のテンプレ（`templates/repo/`）にそろえる手順。`site/` はテンプレと題材固有の
-差分が混ざっているので、丸ごと上書きせず、ファイルごとに見比べて取り込む。
+前に作ったリポジトリを、今のテンプレ（`templates/repo/`）にそろえる手順。部品の写しを `site/` に持っている
+リポジトリは、handson-kit を使う形に替える。
 
 1. ブランチを切る（例: `chore/update-handson-builder`）
 2. 構成をそろえる。古い構成（`apps/site/` のモノレポ、`docs-site/`、`docs/` に Markdown だけ）は、
    `sections/<NN-section>/<NN-lecture>/` ＋ `site/` の形に移す（`git mv` で履歴を残す）
-3. `site/` をテンプレと比べる: `diff -rq templates/repo/site <repo>/site`（`node_modules`・`pnpm-lock.yaml`・
-   `src/content/docs`・`public/downloads`・`public/preview` は除いて見る）
-   - テンプレにしかないファイル（`libs/lectures.mjs`・`libs/project-diff.mjs`・`remark-cards.mjs` など）はコピーする
-   - 両方にあって違うファイルは `diff -u` で見て、テンプレ側の改良を取り込む。`astro.config.mjs` の
-     `site` / `base` / `title` / `sidebar` など題材固有の値は残す
-   - 使わないスタックの部品（Office マクロ系の `sheets.mjs`・`remark-sheetcode.mjs`・`sheet.css` など）は残しておいてよい
-     （使わなければ何もしない）
-4. `site/package.json` の依存を `npm view <pkg> version` で最新にし、`diff` を devDependencies に足す
+3. 替える前のサイトを `cd site && pnpm install && pnpm run build` で組み立て、`site/dist` を別の場所に写しておく（8 で比べる）
+4. `site/` を handson-kit を使う形に替える
+   - `site/scripts/`・`site/src/{plugins,styles,scripts,integrations,components}/` を消す前に、その教材だけの改良や
+     部品が無いか見る。どの教材でも使える改良は handson-kit に PR を出して新しい版に入れる。その教材だけの部品は
+     残して `remarkPlugins` や `customCss` で足す
+   - `site/package.json` と `site/astro.config.mjs` をテンプレに合わせる。`site` / `base` / `title` / `sidebar` などの値は残す
+   - `libs/naming.mjs` の `EXAMPLE_ZIP_ROOT` は `zipRoot`、`libs/lectures.mjs` の `PREVIOUS_ACROSS_CHAPTERS` と
+     `PROJECT_MARKERS` に足したものは `previousAcrossChapters`・`projectMarkers` に移す。`ZIP_ROOT_PER_LECTURE` は
+     `zipRootPerLecture`、`PREVIOUS_LECTURES` は `previousLectures`、`PUBLIC_ASSETS` は `publicAssets` に移す
+   - `.gitignore`・`README.md`・`.claude/AGENTS.md`・`.github/workflows/` に、なくなったスクリプトを指す説明や手順が残っていないか見る
 5. `CLAUDE.md`・`.claude/AGENTS.md`・`tools/copy-lecture.sh` が無ければテンプレから入れ、題材に合わせて書く
 6. genfig をサブモジュールで入れる（`git submodule add https://github.com/seekseep/genfig-skill.git .claude/skills/genfig`）。
    図の `images/NN-xxx.py` が別の場所の genfig を読んでいたら、`.claude/skills/genfig` を読むように直す
 7. 本文を新しいセンチネルに寄せる。手で書いた差分や完成コードの貼り付けは、節のディレクトリを
    「その節を終えた時点のプロジェクト」にしたうえで `::diff{file="..."}` と `::tree` に置き換える
-8. `cd site && pnpm install && pnpm run build` が通り、`pnpm run preview` で差分・ツリー・ZIP を確かめてから PR を作る
+8. `cd site && pnpm install && pnpm run build` が通り、`pnpm run preview` で差分・ツリー・ZIP を確かめる。
+   3 で写した替える前の `dist` と比べ、意図しない違いが無いことを見てから PR を作る
 
 ## 参考資料
 

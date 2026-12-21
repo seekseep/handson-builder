@@ -14,7 +14,7 @@ TODO や「学ぶこと」の箇条書きは書かない。）
 
 <!--
   素材（画像・音）を配る節では、`example/assets/` に実ファイルを置いて次を書く。
-  build-downloads.mjs が `<sec>-<lec>-assets.zip` を作り、ボタンと中身の一覧が出る。
+  handson-kit が `<sec>-<lec>-assets.zip` を作り、ボタンと中身の一覧が出る。
 
   ::assets[素材をダウンロード]
 -->
