@@ -264,6 +264,8 @@ function fenceForText(text) {
 // 中身をエディタに出さないファイル（長すぎる・文字ではない）
 const PLACEHOLDER_NAMES = new Set(['package-lock.json', 'pnpm-lock.yaml']);
 const BINARY_EXT = new Set(['.ico', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.zip', '.woff', '.woff2']);
+// VBA のモジュール（vba/*.bas）は、VBE の窓で見せるためにエディタとは別に集める
+const VBA_FILE_RE = /^(?:example\/)?vba\/[^/]+\.bas$/;
 
 function displayText(rel, buf) {
   const base = path.posix.basename(rel);
